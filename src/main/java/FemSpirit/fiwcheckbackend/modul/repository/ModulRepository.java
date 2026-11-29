@@ -9,6 +9,6 @@ import java.util.Optional;
 @Repository
 public interface ModulRepository extends JpaRepository<Modul, Long> {
 
-    Optional<Modul> finbByModulnummer(String modulnummer);
+    Optional<Modul> findByModulnummer(String modulnummer);
 
 }

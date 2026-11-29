@@ -92,7 +92,7 @@ public class ModulSeeder implements CommandLineRunner
         );
 
         for (Modul modul : module) {
-            if (modulRepository.finbByModulnummer(modul.getModulnummer()).isEmpty()) {
+            if (modulRepository.findByModulnummer(modul.getModulnummer()).isEmpty()) {
                 modulRepository.save(modul);
             }
         }
