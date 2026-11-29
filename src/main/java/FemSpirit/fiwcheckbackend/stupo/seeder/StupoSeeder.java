@@ -1,7 +1,7 @@
 package FemSpirit.fiwcheckbackend.stupo.seeder;
 
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
-import FemSpirit.fiwcheckbackend.stupo.entity.StupoRepository;
+import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
