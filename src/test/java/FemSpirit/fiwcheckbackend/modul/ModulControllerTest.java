@@ -1,5 +1,6 @@
 package FemSpirit.fiwcheckbackend.modul;
 
+import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
 import FemSpirit.fiwcheckbackend.modul.controller.ModulController;
 import FemSpirit.fiwcheckbackend.modul.dto.ModulResponseDTO;
 import FemSpirit.fiwcheckbackend.modul.service.ModulService;
@@ -16,7 +17,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
@@ -25,83 +25,89 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ModulController.class)
-class ModulControllerTest
-{
-    //in der Variable mockMvc wird Test-Client gespeichert (Mock=simulieren, MCV=Model-View-Controller)
+class ModulControllerTest {
+
+    // in der Variable mockMvc wird Test-Client gespeichert (Mock = simulieren, MVC = Model-View-Controller)
     @Autowired
     private MockMvc mockMvc;
 
-    //mockt den ModulService mit Methoden von Mockito
+    // mockt den ModulService mit Methoden von Mockito
     @MockitoBean
     private ModulService modulService;
 
-    //Variablen für Testdaten
+    // wird für JwtAuthenticationFilter im @WebMvcTest-Kontext benötigt
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
+    // Variablen für Testdaten
     private ModulResponseDTO standardModul;
     private ModulResponseDTO zweitesModul;
 
     // wird vor jedem Test ausgeführt und befüllt Variablen
     @BeforeEach
     void setUpTestdata() {
+        Stupo ersteStupo = new Stupo();
+        ersteStupo.setGueltigAb(2024);
 
-            Stupo ersteStupo = new Stupo();
-            ersteStupo.setGueltigAb(2024);
+        Modulgruppe ersteModulgruppe = new Modulgruppe();
+        ersteModulgruppe.setModulgruppeBezeichnung("Programmierung");
 
-            Modulgruppe ersteModulgruppe = new Modulgruppe();
-            ersteModulgruppe.setBezeichnung("Pflichtbereich");
-
-        standardModul = new ModulResponseDTO(1L,"B32","Software Engineering 2", "Beschreibung",
-                5, "2/2", "4/2", true,"WiSe", 3,
+        standardModul = new ModulResponseDTO(
+                1L, "B11", "Programmierung 1", "Beschreibung 1",
+                5, "SL/PCÜ", "4/2", true, "WiSe", 1,
                 50, true, false,
-                "Informatik", BigDecimal.valueOf(1.0), ersteStupo, ersteModulgruppe
+                "Informatik", ersteStupo, ersteModulgruppe
         );
-            Stupo zweiteStupo = new Stupo();
 
-            Modulgruppe zweiteModulgruppe = new Modulgruppe();
-            zweiteModulgruppe.setBezeichnung("Wahlpflichtbereich");
+        Stupo zweiteStupo = new Stupo();
+        zweiteStupo.setGueltigAb(2014);
+
+        Modulgruppe zweiteModulgruppe = new Modulgruppe();
+        zweiteModulgruppe.setModulgruppeBezeichnung("Wahlpflichtbereich");
 
         zweitesModul = new ModulResponseDTO(
-                2L,"WP3","Vertiefung in Datenbanken und Datenstrukturen", "Beschreibung 2",
-                5, "4/4", "2",  false, "WiSe/SoSe", 4,
-                100, true, true,
-                "Informatik", BigDecimal.valueOf(1.0), zweiteStupo, zweiteModulgruppe
+                2L, "B15", "Mathematik 1", "Beschreibung 2",
+                5, "SL/PCÜ", "2/2", false, "SoSe", 2,
+                100, true, false,
+                "Mathematik", zweiteStupo, zweiteModulgruppe
         );
     }
 
     @Test
     @DisplayName("GET /api/module - Sollte alle Module als Liste mit Status 200 OK zurückgeben")
     void should_ReturnListOfAllModules_when_ModulesExist() throws Exception {
-        //Arrange: Wenn der Service nach allen Modulen gefragt wird,
-        //gibt er die Liste mit standardModul und zweitesModul zurück
+        // Arrange: Wenn der Service nach allen Modulen gefragt wird,
+        // gibt er die Liste mit standardModul und zweitesModul zurück
         given(modulService.getAllModules()).willReturn(List.of(standardModul, zweitesModul));
 
         /*
         Test-Client simuliert HTTP-GET-Anfrage im JSON-Format (MediaType)
         erwartet HTTP-Status 200 (OK)
         prüft Anzahl der erwarteten Elemente
-        prüft erwarteten Inhalt (Bezeichnung) der Elemente
+        prüft erwarteten Inhalt (modulBezeichnung) der Elemente
          */
         mockMvc.perform(get("/api/module")
-                .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].bezeichnung").value(standardModul.bezeichnung()))
+                .andExpect(jsonPath("$[0].modulBezeichnung").value(standardModul.modulBezeichnung()))
                 .andExpect(jsonPath("$[0].fachgruppeBezeichnung").value("Informatik"));
     }
 
     @Test
     @DisplayName("GET /api/module - sollte eine leere Liste zurückgeben, wenn keine Module existieren")
     void should_ReturnEmptyList_when_NoModulesExist() throws Exception {
-        //Arrange: Wenn der Service nach allen Modulen gefragt wird,
-        //gibt er eine leere Liste zurück
+        // Arrange: Wenn der Service nach allen Modulen gefragt wird,
+        // gibt er eine leere Liste zurück
         given(modulService.getAllModules()).willReturn(List.of());
 
-         /*
+        /*
         Test-Client simuliert HTTP-GET-Anfrage im JSON-Format (MediaType)
         erwartet HTTP-Status 200 (OK)
         prüft Anzahl der erwarteten Elemente (0 = leere Liste)
          */
         mockMvc.perform(get("/api/module")
-                .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -117,22 +123,22 @@ class ModulControllerTest
         Test-Client simuliert HTTP-GET-Anfrage für eine spezifische ID im JSON-Format
         erwartet HTTP-Status 200 (OK)
         prüft, ob die zurückgegebene Modul-ID korrekt ist
-        prüft den erwarteten Inhalt (Bezeichnung) des Moduls
+        prüft den erwarteten Inhalt (modulBezeichnung) des Moduls
          */
         mockMvc.perform(get("/api/module/{id}", modulId)
-                .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.modulId").value(standardModul.modulId()))
-                .andExpect(jsonPath("$.bezeichnung").value(standardModul.bezeichnung()))
+                .andExpect(jsonPath("$.modulBezeichnung").value(standardModul.modulBezeichnung()))
                 .andExpect(jsonPath("$.fachgruppeBezeichnung").value("Informatik"));
     }
 
     @Test
-    @DisplayName("get /api/module/{id} - sollte Status 404 zurückgeben, wenn die ID nicht existiert")
+    @DisplayName("GET /api/module/{id} - sollte Status 404 zurückgeben, wenn die ID nicht existiert")
     void should_ReturnNotFound_when_IdDoesNotExist() throws Exception {
         Long nonExistentId = 999L;
 
-        // Arrange: Wenn der Service nach dieser modulId gefragt wird, wird eine
+        // Arrange: Wenn der Service nach dieser modulId gefragt wird, wird eine 404-Exception geworfen
         given(modulService.getModulById(nonExistentId))
                 .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Modul nicht gefunden"));
 
@@ -142,10 +148,7 @@ class ModulControllerTest
         erwartet HTTP-Status 404 (NOT FOUND)
          */
         mockMvc.perform(get("/api/module/{id}", nonExistentId)
-                .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
-
-
-
 }
