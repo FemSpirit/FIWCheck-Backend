@@ -1,4 +1,4 @@
-package FemSpirit.fiwcheckbackend.stupo;
+package FemSpirit.fiwcheckbackend.stupo.seeder;
 
 import FemSpirit.fiwcheckbackend.stupo.entity.Fachgruppe;
 import FemSpirit.fiwcheckbackend.stupo.repository.FachgruppeRepository;
