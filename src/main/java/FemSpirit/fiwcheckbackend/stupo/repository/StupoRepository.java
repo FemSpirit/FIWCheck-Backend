@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.Optional;
 
 public interface StupoRepository extends JpaRepository<Stupo, Long> {
-    Optional<Stupo> FindByGueltigAb(Integer gueltigAb);
 
-    Collection<Object> findByGueltigAb(Integer gueltigAb);
+    Optional<Stupo> findByGueltigAb(Integer gueltigAb);
+
 }
