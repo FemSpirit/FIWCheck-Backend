@@ -5,12 +5,8 @@ import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/belegung")
@@ -45,4 +41,13 @@ public class BelegungController {
     return ResponseEntity.ok(response);
   }
 
+  // Belegung loeschen
+  @DeleteMapping("/{belegungId}")
+  public ResponseEntity<Void> deleteBelegung(
+    @PathVariable Long belegungId) {
+
+    belegungService.deleteBelegung(belegungId);
+
+    return ResponseEntity.noContent().build();
+  }
 }
