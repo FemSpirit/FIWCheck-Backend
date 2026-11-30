@@ -1,7 +1,9 @@
 package FemSpirit.fiwcheckbackend.semesterplan.controller;
 
+import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
 import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanResponseDto;
 import FemSpirit.fiwcheckbackend.semesterplan.service.SemesterplanService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -16,6 +18,7 @@ public class SemesterplanController {
     this.semesterplanService = semesterplanService;
   }
 
+  // GET Endpunkt
   @GetMapping("/{studentId}")
   public ResponseEntity<List<SemesterplanResponseDto>> getSemesterplan(
     @PathVariable Long studentId) {
@@ -24,5 +27,18 @@ public class SemesterplanController {
       semesterplanService.getSemesterplanByStudentId(studentId);
 
     return ResponseEntity.ok(response);
+  }
+
+  // POST Endpunkt
+  @PostMapping
+  public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
+    @RequestBody SemesterplanRequestDto request) {
+
+    SemesterplanResponseDto response =
+      semesterplanService.createSemesterplan(request);
+
+    return ResponseEntity
+      .status(HttpStatus.CREATED)
+      .body(response);
   }
 }
