@@ -3,6 +3,7 @@ package FemSpirit.fiwcheckbackend.belegung.dto;
 import java.math.BigDecimal;
 
 public class BelegungRequestDto {
+  private Long belegungId;
   private String status;
   private BigDecimal teilnote;
   private Integer versuchsnummer;
@@ -12,6 +13,10 @@ public class BelegungRequestDto {
   public String getStatus() {
     return status;
   }
+
+  public Long getBelegungId() {return belegungId;}
+
+  public void setBelegungId(Long belegungId) {this.belegungId = belegungId;}
 
   public void setStatus(String status) {
     this.status = status;

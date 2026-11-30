@@ -11,6 +11,11 @@ import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import FemSpirit.fiwcheckbackend.modul.entity.ModulVoraussetzung;
+import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
+import java.util.List;
 
 @Service
 public class BelegungService {
@@ -18,15 +23,17 @@ public class BelegungService {
   private final BelegungRepository belegungRepository;
   private final SemesterplanRepository semesterplanRepository;
   private final ModulRepository modulRepository;
+  private final ModulVoraussetzungRepository modulVorausetzungRepository;
 
   public BelegungService(
     BelegungRepository belegungRepository,
     SemesterplanRepository semesterplanRepository,
-    ModulRepository modulRepository) {
+    ModulRepository modulRepository, ModulVoraussetzungRepository modulVorausetzungRepository) {
 
     this.belegungRepository = belegungRepository;
     this.semesterplanRepository = semesterplanRepository;
     this.modulRepository = modulRepository;
+    this.modulVorausetzungRepository = modulVorausetzungRepository;
   }
 
   // Neue Belegung erstellen
@@ -68,5 +75,218 @@ public class BelegungService {
     response.setEcts(modul.getEcts());
 
     return response;
+  }
+  // Bestehende Belegung aktualisieren
+  @Transactional
+  public BelegungResponseDto updateBelegung(
+          Long userId, BelegungRequestDto request) {
+
+    // Angemeldete Studentin überprüfen
+    if (userId == null) {
+      throw new ResponseStatusException(
+              HttpStatus.UNAUTHORIZED,
+              "Studentin ist nicht angemeldet");
+    }
+
+    // Belegungs-ID überprüfen
+    if (request.getBelegungId() == null
+            || request.getBelegungId() <= 0) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültige Belegungs-ID");
+    }
+
+    // Eigene Belegung suchen
+    Belegung belegung = belegungRepository
+            .findByBelegungIdAndSemesterplanStudentUserId(
+                    request.getBelegungId(), userId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Eigene Belegung nicht gefunden"));
+
+    // Status überprüfen
+    if (request.getStatus() == null
+            || request.getStatus().isBlank()
+            || request.getStatus().length() > 20) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültiger Belegungsstatus");
+    }
+
+    // Versuchsnummer überprüfen
+    if (request.getVersuchsnummer() == null
+            || request.getVersuchsnummer() < 1) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültige Versuchsnummer");
+    }
+
+    // Bestehende Modul- und Semesterzuordnung überprüfen
+    if (request.getModulId() != null
+            && !request.getModulId().equals(
+            belegung.getModul().getModulId())) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Modulzuordnung darf nicht verändert werden");
+    }
+
+    if (request.getSemesterplanId() != null
+            && !request.getSemesterplanId().equals(
+            belegung.getSemesterplan().getSemesterplanId())) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Semesterplanzuordnung darf nicht verändert werden");
+    }
+
+    // Note überprüfen
+    BigDecimal note = request.getTeilnote();
+
+    if (note != null &&
+            (note.compareTo(new BigDecimal("1.0")) < 0
+                    || note.compareTo(new BigDecimal("5.0")) > 0
+                    || note.stripTrailingZeros().scale() > 1)) {
+
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültige Note");
+    }
+
+    // Modulangebot überprüfen
+    validateModulangebot(belegung);
+
+// Modulvoraussetzungen überprüfen
+    validateModulvoraussetzungen(userId, belegung);
+    // Bestehende Belegung aktualisieren
+    belegung.setStatus(request.getStatus());
+    belegung.setTeilnote(request.getTeilnote());
+    belegung.setVersuchsnummer(request.getVersuchsnummer());
+
+
+    // Änderungen in der Datenbank speichern
+    Belegung gespeicherteBelegung =
+            belegungRepository.save(belegung);
+
+    Modul modul = gespeicherteBelegung.getModul();
+
+    // Response DTO erstellen
+    BelegungResponseDto response = new BelegungResponseDto();
+
+    response.setBelegungId(gespeicherteBelegung.getBelegungId());
+    response.setStatus(gespeicherteBelegung.getStatus());
+    response.setTeilnote(gespeicherteBelegung.getTeilnote());
+    response.setVersuchsnummer(gespeicherteBelegung.getVersuchsnummer());
+
+    response.setModulId(modul.getModulId());
+    response.setModulnummer(modul.getModulnummer());
+    response.setModulName(modul.getBezeichnung());
+    response.setEcts(modul.getEcts());
+
+    return response;
+  }
+
+  // Modulvoraussetzungen überprüfen
+  private void validateModulvoraussetzungen(
+          Long userId, Belegung belegung) {
+
+    List<ModulVoraussetzung> voraussetzungen =
+            modulVorausetzungRepository.findAllByModulModulId(
+                    belegung.getModul().getModulId());
+
+    for (ModulVoraussetzung voraussetzung : voraussetzungen) {
+
+      Modul vorausgesetztesModul =
+              voraussetzung.getVoraussetzung();
+
+      String typ = voraussetzung.getVoraussetzungstyp();
+
+      // Empfehlungen sind keine Pflichtvoraussetzungen
+      if ("empfohlen".equalsIgnoreCase(typ)) {
+        continue;
+      }
+
+      List<Belegung> fruehereBelegungen =
+              belegungRepository
+                      .findAllBySemesterplanStudentUserIdAndModulModulIdAndSemesterplanSemesterLessThan(
+                              userId,
+                              vorausgesetztesModul.getModulId(),
+                              belegung.getSemesterplan().getSemester());
+
+      boolean erfuellt;
+
+      if ("bestanden".equalsIgnoreCase(typ)) {
+
+        erfuellt = fruehereBelegungen.stream()
+                .anyMatch(b ->
+                        "bestanden".equalsIgnoreCase(b.getStatus()));
+
+      } else if ("belegt".equalsIgnoreCase(typ)) {
+
+        erfuellt = fruehereBelegungen.stream()
+                .anyMatch(b ->
+                        "belegt".equalsIgnoreCase(b.getStatus())
+                                || "bestanden".equalsIgnoreCase(b.getStatus()));
+
+      } else {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Unbekannter Modulvoraussetzungstyp: " + typ);
+      }
+
+      if (!erfuellt) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Modulvoraussetzung nicht erfüllt: "
+                        + vorausgesetztesModul.getBezeichnung());
+      }
+    }
+  }
+  // Modulangebot im jeweiligen Semester überprüfen
+  private void validateModulangebot(Belegung belegung) {
+
+    Semesterplan semesterplan = belegung.getSemesterplan();
+    Modul modul = belegung.getModul();
+
+    String studiumBeginn =
+            semesterplan.getStudent().getStudiumBeginn();
+
+    Integer semester = semesterplan.getSemester();
+
+    if (studiumBeginn == null
+            || semester == null
+            || semester < 1) {
+
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Studienbeginn oder Semester fehlt");
+    }
+
+    boolean startImWintersemester;
+
+    if (studiumBeginn.startsWith("WiSe")) {
+      startImWintersemester = true;
+
+    } else if (studiumBeginn.startsWith("SoSe")) {
+      startImWintersemester = false;
+
+    } else {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültiger Studienbeginn");
+    }
+
+    boolean ungeradesSemester = semester % 2 != 0;
+
+    String aktuellesSemester =
+            startImWintersemester == ungeradesSemester
+                    ? "WiSe" : "SoSe";
+
+    if (!aktuellesSemester.equalsIgnoreCase(
+            modul.getAngebotssemester())) {
+
+      throw new ResponseStatusException(
+              HttpStatus.CONFLICT,
+              "Das Modul wird im " + aktuellesSemester
+                      + " nicht angeboten");
+    }
   }
 }

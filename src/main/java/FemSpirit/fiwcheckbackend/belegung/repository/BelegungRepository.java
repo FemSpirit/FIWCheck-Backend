@@ -4,9 +4,22 @@ import FemSpirit.fiwcheckbackend.belegung.entity.Belegung;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface BelegungRepository extends JpaRepository<Belegung, Long> {
   // Alle Belegungen eines bestimmten Semesters abrufen
   List<Belegung> findAllBySemesterplan_SemesterplanId(Long semesterplanId);
+
+  // Eigene Belegung anhand der BelegungsID und BenutzerID suchen
+  Optional<Belegung> findByBelegungIdAndSemesterplanStudentUserId(
+          Long belegungId,
+          Long userId
+  );
+  // Frühere Belegungen eines vorausgesetzten Moduls suchen
+  List<Belegung> findAllBySemesterplanStudentUserIdAndModulModulIdAndSemesterplanSemesterLessThan(
+          Long userId,
+          Long modulId,
+          Integer semester
+  );
 }
