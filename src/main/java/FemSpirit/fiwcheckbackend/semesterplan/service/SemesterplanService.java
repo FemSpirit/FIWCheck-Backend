@@ -5,13 +5,14 @@ import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanResponseDto;
 import FemSpirit.fiwcheckbackend.semesterplan.entity.Semesterplan;
 import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.util.List;
 import java.util.stream.Collectors;
+import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
+import FemSpirit.fiwcheckbackend.user.entity.Student;
+import java.util.ArrayList;
 
 @Service
 public class SemesterplanService {
@@ -26,10 +27,10 @@ public class SemesterplanService {
     this.semesterplanRepository = semesterplanRepository;
     this.studentRepository = studentRepository;
   }
-
+  // GET Endpunkt
   public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long studentId) {
 
-    // 1. Pruefen: Existiert der Student
+    // 1. Student anhand der ID suchen
     if (!studentRepository.existsById(studentId)) {
       throw new ResponseStatusException(
         HttpStatus.NOT_FOUND,
@@ -78,5 +79,41 @@ public class SemesterplanService {
       return responseDto;
 
     }).collect(Collectors.toList());
+  }
+  // POST Endpunkt
+  public SemesterplanResponseDto createSemesterplan(
+    SemesterplanRequestDto request) {
+
+    // 1. Student anhand der ID suchen
+    Student student = studentRepository.findById(request.getStudentId())
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Student mit der ID " + request.getStudentId() + " nicht gefunden"
+      ));
+
+    // 2. Neuen Semesterplan erstellen
+    Semesterplan semesterplan = new Semesterplan();
+
+    semesterplan.setSemester(request.getSemester());
+    semesterplan.setStudent(student);
+
+    // 3. Semesterplan in der Datenbank speichern
+    Semesterplan gespeicherterSemesterplan =
+      semesterplanRepository.save(semesterplan);
+
+    // 4. Gespeicherten Semesterplan in ein Response-DTO umwandeln
+    SemesterplanResponseDto responseDto =
+      new SemesterplanResponseDto();
+
+    responseDto.setSemesterplanId(
+      gespeicherterSemesterplan.getSemesterplanId()
+    );
+    responseDto.setSemester(
+      gespeicherterSemesterplan.getSemester()
+    );
+    responseDto.setStudentId(student.getUserId());
+    responseDto.setBelegungen(new ArrayList<>());
+
+    return responseDto;
   }
 }
