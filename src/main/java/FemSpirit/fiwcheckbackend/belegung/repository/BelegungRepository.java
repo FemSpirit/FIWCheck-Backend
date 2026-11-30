@@ -16,4 +16,10 @@ public interface BelegungRepository extends JpaRepository<Belegung, Long> {
           Long belegungId,
           Long userId
   );
+  // Frühere Belegungen eines vorausgesetzten Moduls suchen
+  List<Belegung> findAllBySemesterplanStudentUserIdAndModulModulIdAndSemesterplanSemesterLessThan(
+          Long userId,
+          Long modulId,
+          Integer semester
+  );
 }
