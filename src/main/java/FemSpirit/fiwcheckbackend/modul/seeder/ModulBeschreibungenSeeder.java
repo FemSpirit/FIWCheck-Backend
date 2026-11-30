@@ -35,7 +35,7 @@ public class ModulBeschreibungenSeeder implements CommandLineRunner
 
         // Sucht alle .md-Dateien im Ressourcen-Ordner (im Klassenpfad), damit sie nacheinander eingelesen werden können
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-        Resource[] resources = resolver.getResources("classpath:module-descriptions/*.md");
+        Resource[] resources = resolver.getResources("classpath:modul-beschreibungen/*.md");
 
         int anzAktualisierteModule = 0;
 
