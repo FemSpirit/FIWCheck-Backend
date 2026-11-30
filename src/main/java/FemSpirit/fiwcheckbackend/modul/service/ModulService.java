@@ -58,8 +58,8 @@ public class ModulService {
         return new ModulResponseDTO(
                 modul.getModulId(),
                 modul.getModulnummer(),
-                modul.getBezeichnung(),
-                modul.getBeschreibung(),
+                modul.getModulBezeichnung(),
+                modul.getModulBeschreibung(),
                 modul.getEcts(),
                 modul.getForm(),
                 modul.getSws(),
@@ -70,7 +70,6 @@ public class ModulService {
                 modul.getZeugnisrelevant(),
                 modul.getGesamtnotenrelevant(),
                 fachgruppeBezeichnung,
-                modul.getRasterGroesseVz(),
                 modul.getStupo(),
                 modul.getModulgruppe()
         );

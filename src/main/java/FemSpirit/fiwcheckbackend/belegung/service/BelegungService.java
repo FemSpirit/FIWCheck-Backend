@@ -71,7 +71,7 @@ public class BelegungService {
 
     response.setModulId(modul.getModulId());
     response.setModulnummer(modul.getModulnummer());
-    response.setModulName(modul.getBezeichnung());
+    response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
 
     return response;
@@ -178,7 +178,7 @@ public class BelegungService {
 
     response.setModulId(modul.getModulId());
     response.setModulnummer(modul.getModulnummer());
-    response.setModulName(modul.getBezeichnung());
+    response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
 
     return response;
@@ -236,7 +236,7 @@ public class BelegungService {
         throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Modulvoraussetzung nicht erfüllt: "
-                        + vorausgesetztesModul.getBezeichnung());
+                        + vorausgesetztesModul.getModulBezeichnung());
       }
     }
   }
@@ -288,5 +288,17 @@ public class BelegungService {
               "Das Modul wird im " + aktuellesSemester
                       + " nicht angeboten");
     }
+  }
+
+  // Belegung loeschen
+  public void deleteBelegung(Long belegungId) {
+
+    // Belegung anhand der ID suchen
+    Belegung belegung = belegungRepository.findById(belegungId)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND, "Belegung nicht gefunden"));
+
+    // Belegung aus der Datenbank löschen
+    belegungRepository.delete(belegung);
   }
 }

@@ -5,8 +5,6 @@ import FemSpirit.fiwcheckbackend.stupo.entity.Modulgruppe;
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import jakarta.persistence.*;
 
-import java.math.BigDecimal;
-
 @Entity
 @Table(name = "modul")
 public class Modul {
@@ -16,14 +14,14 @@ public class Modul {
     @Column(name = "modul_id")
     private Long modulId;
 
-    @Column(length = 10, nullable = false)
+    @Column(length = 10, unique = true, nullable = false)
     private String modulnummer;
 
     @Column(length = 50, nullable = false)
-    private String bezeichnung;
+    private String modulBezeichnung;
 
     @Column(columnDefinition = "TEXT", nullable = false)
-    private String beschreibung;
+    private String modulBeschreibung;
 
     @Column(nullable = false)
     private Integer ects;
@@ -52,20 +50,16 @@ public class Modul {
     @Column (nullable = false)
     private Boolean gesamtnotenrelevant;
 
-    @Column(nullable = true, precision = 2, scale = 1, columnDefinition = "NUMERIC(2,1) " +
-            "DEFAULT 1.0 CHECK (raster_groesse_vz IS NULL OR raster_groesse_vz IN (0.5, 1.0, 2.0, 4.0))")
-    private BigDecimal rasterGroesseVz = new BigDecimal("1.0");
-
     @ManyToOne(optional = false)
     @JoinColumn(name = "stupo_id", nullable = false)
     private Stupo stupo;
 
     @ManyToOne(optional = true)
-    @JoinColumn(name = "fachgruppe_id", nullable = true)
+    @JoinColumn(name = "fachgruppe_id")
     private Fachgruppe fachgruppe;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "modulgruppe_id", nullable = false)
+    @ManyToOne(optional = true)
+    @JoinColumn(name = "modulgruppe_id")
     private Modulgruppe modulgruppe;
 
     public Modul() {
@@ -77,13 +71,13 @@ public class Modul {
 
     public void setModulnummer(String modulnummer) { this.modulnummer = modulnummer; }
 
-    public String getBezeichnung() { return bezeichnung; }
+    public String getModulBezeichnung() { return modulBezeichnung; }
 
-    public void setBezeichnung(String bezeichnung) { this.bezeichnung = bezeichnung; }
+    public void setModulBezeichnung(String bezeichnung) { this.modulBezeichnung = bezeichnung; }
 
-    public String getBeschreibung() { return beschreibung; }
+    public String getModulBeschreibung() { return modulBeschreibung; }
 
-    public void setBeschreibung(String beschreibung) { this.beschreibung = beschreibung; }
+    public void setModulBeschreibung(String beschreibung) { this.modulBeschreibung = beschreibung; }
 
     public Integer getEcts() { return ects; }
 
@@ -123,10 +117,6 @@ public class Modul {
 
     public void setGesamtnotenrelevant(Boolean gesamtnotenrelevant)
         { this.gesamtnotenrelevant = gesamtnotenrelevant; }
-
-    public BigDecimal getRasterGroesseVz() { return rasterGroesseVz; }
-
-    public void setRasterGroesseVz(BigDecimal rasterGroesseVz) { this.rasterGroesseVz = rasterGroesseVz; }
 
     public Stupo getStupo() { return stupo; }
 
