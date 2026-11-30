@@ -289,4 +289,16 @@ public class BelegungService {
                       + " nicht angeboten");
     }
   }
+
+  // Belegung loeschen
+  public void deleteBelegung(Long belegungId) {
+
+    // Belegung anhand der ID suchen
+    Belegung belegung = belegungRepository.findById(belegungId)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND, "Belegung nicht gefunden"));
+
+    // Belegung aus der Datenbank löschen
+    belegungRepository.delete(belegung);
+  }
 }
