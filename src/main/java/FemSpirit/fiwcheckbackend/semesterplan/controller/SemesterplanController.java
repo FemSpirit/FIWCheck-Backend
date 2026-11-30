@@ -41,4 +41,17 @@ public class SemesterplanController {
       .status(HttpStatus.CREATED)
       .body(response);
   }
+
+  // DELETE Endpunkt
+  @DeleteMapping("/{semesterplanId}")
+  public ResponseEntity<Void> deleteSemesterplan(
+    @PathVariable Long semesterplanId) {
+
+
+    semesterplanService.deleteSemesterplan(semesterplanId);
+
+
+    return ResponseEntity.noContent().build();
+  }
+
 }

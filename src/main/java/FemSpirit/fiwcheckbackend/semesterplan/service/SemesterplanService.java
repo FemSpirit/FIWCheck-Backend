@@ -116,4 +116,18 @@ public class SemesterplanService {
 
     return responseDto;
   }
+
+  // DELETE Endpunkt
+  public void deleteSemesterplan(Long semesterplanId) {
+    // 1. Semesterplan anhand der ID suchen
+    Semesterplan semesterplan = semesterplanRepository
+      .findById(semesterplanId)
+      .orElseThrow(() -> new RuntimeException(
+        "Semesterplan nicht gefunden"));
+
+
+    // 2. Semesterplan loeschen
+    semesterplanRepository.delete(semesterplan);
+  }
+
 }
