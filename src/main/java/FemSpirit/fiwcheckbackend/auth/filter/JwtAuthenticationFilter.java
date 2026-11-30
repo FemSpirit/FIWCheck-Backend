@@ -8,12 +8,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -46,14 +48,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // Benutzer-ID auslesen
                 Long userId = claims.get("userId", Long.class);
 
-                if (userId != null && userId > 0) {
+                // Rolle aus dem JWT auslesen
+                String role = claims.get("role", String.class);
 
-                    // Authentifizierung erstellen
+                if (userId != null && userId > 0 && role != null && !role.isBlank()) {
+
+                    // Rolle fuer Spring Security vorbereiten
+                    // Ausgaben: ROLE_STUDENT oder ROLE_LECTURER
+                    String authority = "ROLE_" + role.trim()
+                      .replaceFirst("(?i)^ROLE_", "")
+                      .toUpperCase(Locale.ROOT);
+
+                    // Authentifizierung erstellen, Rolle fuer Spring Security hinterlegen
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userId,
                                     null,
-                                    List.of()
+                                    List.of(new SimpleGrantedAuthority(authority))
                             );
 
                     // Authentifizierung speichern
