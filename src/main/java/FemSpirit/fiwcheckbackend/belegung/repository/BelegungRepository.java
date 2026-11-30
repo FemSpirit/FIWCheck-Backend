@@ -1,0 +1,12 @@
+package FemSpirit.fiwcheckbackend.belegung.repository;
+
+import FemSpirit.fiwcheckbackend.belegung.entity.Belegung;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+
+@Repository
+public interface BelegungRepository extends JpaRepository<Belegung, Long> {
+  // Alle Belegungen eines bestimmten Semesters abrufen
+  List<Belegung> findAllBySemesterplan_SemesterplanId(Long semesterplanId);
+}
