@@ -22,7 +22,8 @@ public class Semesterplan {
   @JoinColumn(name = "student_id", nullable = false)
   private Student student;
 
-  @OneToMany(mappedBy = "semesterplan")
+// Wenn ein Semesterplan geloescht wird, werden seine Belegungen mitgeloescht
+  @OneToMany(mappedBy = "semesterplan", cascade = CascadeType.REMOVE)
   private List<Belegung> belegungen = new ArrayList<>();
 
   public Semesterplan() {
