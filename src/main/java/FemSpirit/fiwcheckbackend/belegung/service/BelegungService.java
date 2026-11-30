@@ -71,7 +71,7 @@ public class BelegungService {
 
     response.setModulId(modul.getModulId());
     response.setModulnummer(modul.getModulnummer());
-    response.setModulName(modul.getBezeichnung());
+    response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
 
     return response;
@@ -178,7 +178,7 @@ public class BelegungService {
 
     response.setModulId(modul.getModulId());
     response.setModulnummer(modul.getModulnummer());
-    response.setModulName(modul.getBezeichnung());
+    response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
 
     return response;
@@ -236,7 +236,7 @@ public class BelegungService {
         throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Modulvoraussetzung nicht erfüllt: "
-                        + vorausgesetztesModul.getBezeichnung());
+                        + vorausgesetztesModul.getModulBezeichnung());
       }
     }
   }
