@@ -1,6 +1,5 @@
 package FemSpirit.fiwcheckbackend.config;
 
-
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.context.annotation.Bean;
@@ -42,26 +41,51 @@ public class SecurityConfiguration {
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
+
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // Registrierung und Login erlauben
                         .requestMatchers(HttpMethod.POST, "/user/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/login").permitAll()
+
+                        // Benutzer bearbeiten: Anmeldung erforderlich
                         .requestMatchers(HttpMethod.PATCH, "/user/**").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/user/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/user/**").authenticated()
+
                         .requestMatchers("/user/**", "/api/auth/**", "/role/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/studentprofil").permitAll()
 
+                        .requestMatchers(HttpMethod.GET, "/studentprofil").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/studentprofil/studieninformationen").permitAll()
+
+                        // Semesterplan: Nur Studenten
+                        .requestMatchers("/api/semesterplan", "/api/semesterplan/**").hasRole("STUDENT")
+
+                        // Belegung: Nur Studenten
+                        .requestMatchers("/api/belegung", "/api/belegung/**").hasRole("STUDENT")
+
+                        // Alle übrigen Endpunkte benoetigen eine Anmeldung
                         .anyRequest().authenticated()
                 )
+
+                // Keine HTTP-Sessions verwenden
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable())
+
+                // Nicht angemeldet oder ungültiges JWT: 401
                 .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, authException) ->
-                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED))
+                // Angemeldet, aber keine Berechtigung: 403
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN))
+                )
+
+                // JWT-Filter vor UsernamePasswordAuthenticationFilter
                 .addFilterBefore(jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class);
 

@@ -5,8 +5,10 @@ import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanResponseDto;
 import FemSpirit.fiwcheckbackend.semesterplan.service.SemesterplanService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/semesterplan")
@@ -19,12 +21,12 @@ public class SemesterplanController {
   }
 
   // GET Endpunkt
-  @GetMapping("/{studentId}")
+  @GetMapping
   public ResponseEntity<List<SemesterplanResponseDto>> getSemesterplan(
-    @PathVariable Long studentId) {
+    @AuthenticationPrincipal Long userId) {
 
     List<SemesterplanResponseDto> response =
-      semesterplanService.getSemesterplanByStudentId(studentId);
+      semesterplanService.getSemesterplanByStudentId(userId);
 
     return ResponseEntity.ok(response);
   }
@@ -32,10 +34,11 @@ public class SemesterplanController {
   // POST Endpunkt
   @PostMapping
   public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
-    @RequestBody SemesterplanRequestDto request) {
+    @AuthenticationPrincipal Long userId,
+    @RequestBody @Valid SemesterplanRequestDto request) {
 
     SemesterplanResponseDto response =
-      semesterplanService.createSemesterplan(request);
+      semesterplanService.createSemesterplan(userId, request);
 
     return ResponseEntity
       .status(HttpStatus.CREATED)
@@ -45,11 +48,10 @@ public class SemesterplanController {
   // DELETE Endpunkt
   @DeleteMapping("/{semesterplanId}")
   public ResponseEntity<Void> deleteSemesterplan(
+    @AuthenticationPrincipal Long userId,
     @PathVariable Long semesterplanId) {
 
-
-    semesterplanService.deleteSemesterplan(semesterplanId);
-
+    semesterplanService.deleteSemesterplan(userId, semesterplanId);
 
     return ResponseEntity.noContent().build();
   }
