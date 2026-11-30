@@ -12,7 +12,7 @@ public class Modulgruppe {
     private Long modulgruppeId;
 
     @Column(length = 50, nullable = false)
-    private String bezeichnung;
+    private String modulgruppeBezeichnung;
 
     public Modulgruppe() {
     }
@@ -21,15 +21,11 @@ public class Modulgruppe {
         return modulgruppeId;
     }
 
-    public void setModulgruppeId(Long modulgruppeId) {
-        this.modulgruppeId = modulgruppeId;
+    public String getModulgruppeBezeichnung() {
+        return modulgruppeBezeichnung;
     }
 
-    public String getBezeichnung() {
-        return bezeichnung;
-    }
-
-    public void setBezeichnung(String bezeichnung) {
-        this.bezeichnung = bezeichnung;
+    public void setModulgruppeBezeichnung(String bezeichnung) {
+        this.modulgruppeBezeichnung = bezeichnung;
     }
 }

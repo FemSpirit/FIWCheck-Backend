@@ -59,7 +59,7 @@ public class SemesterplanService {
           if (belegung.getModul() != null) {
             dto.setModulId(belegung.getModul().getModulId());
             dto.setModulnummer(belegung.getModul().getModulnummer());
-            dto.setModulName(belegung.getModul().getBezeichnung());
+            dto.setModulName(belegung.getModul().getModulBezeichnung());
             dto.setEcts(belegung.getModul().getEcts());
           }
 
