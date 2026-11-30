@@ -8,7 +8,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
-
+import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
+import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
+import io.jsonwebtoken.Claims;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
@@ -19,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * WebMvc-Test für den UserController (DELETE /user/{id}).
  */
 @WebMvcTest(UserController.class)
+@Import(SecurityConfiguration.class)
 class UserDeleteControllerTest {
 
     @Autowired
@@ -26,6 +33,19 @@ class UserDeleteControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
+    private static final String TOKEN = "test-token";
+
+    @BeforeEach
+    void setUp() {
+        Claims claims = mock(Claims.class);
+
+        when(jwtUtil.getClaims(TOKEN)).thenReturn(claims);
+        when(claims.get("userId", Long.class)).thenReturn(1L);
+    }
 
     @Test
     @DisplayName("DELETE /user/{id} - sollte Status 204 No Content zurückgeben, wenn Benutzer erfolgreich gelöscht wurde")
@@ -35,7 +55,8 @@ class UserDeleteControllerTest {
         willDoNothing().given(userService).deleteUser(userId);
 
         // ACT & ASSERT
-        mockMvc.perform(delete("/user/{id}", userId))
+        mockMvc.perform(delete("/user/{id}", userId)
+                .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isNoContent());
 
         verify(userService).deleteUser(userId);
@@ -50,7 +71,8 @@ class UserDeleteControllerTest {
                 .given(userService).deleteUser(nonExistingId);
 
         // ACT & ASSERT
-        mockMvc.perform(delete("/user/{id}", nonExistingId))
+        mockMvc.perform(delete("/user/{id}", nonExistingId)
+                        .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isNotFound());
 
         verify(userService).deleteUser(nonExistingId);
