@@ -8,6 +8,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @Order(5)
 public class ModulVoraussetzungenSeeder implements CommandLineRunner {
@@ -57,16 +59,13 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
 
     /**
      * Erstellt eine Modulvoraussetzung zwischen zwei Modulen und speichert
-     * diese in der DB.
+     * diese in der DB ( sofern diese noch nicht vorhanden ist )
      *
      * @param modulnummer              Die Modulnummer des Moduls, für das eine Voraussetzung gilt
      * @param voraussetzungModulnummer Die Modulnummer des vorausgesetzten Moduls
      * @param voraussetzungstyp        Die Art der Voraussetzung (NV oder EV)
      */
-    private void createVoraussetzung(
-            String modulnummer,
-            String voraussetzungModulnummer,
-            String voraussetzungstyp) {
+    private void createVoraussetzung( String modulnummer, String voraussetzungModulnummer, String voraussetzungstyp) {
 
         Modul modul = modulRepository.findByModulnummer(modulnummer)
                 .orElseThrow(() -> new IllegalStateException(
@@ -81,6 +80,32 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
         voraussetzung.setVoraussetzung(voraussetzungModul);
         voraussetzung.setVoraussetzungstyp(voraussetzungstyp);
 
-        modulVoraussetzungRepository.save(voraussetzung);
+        if (!istBereitsVorhanden(modul, voraussetzungModul, voraussetzungstyp)) {
+            modulVoraussetzungRepository.save(voraussetzung);
+
+        }
+    }
+
+    /**
+     * Prüft, ob eine bestimmte Modulvoraussetzung bereits in der DB vorhanden ist.
+     *
+     * @param modul Das Modul, für das die Voraussetzung gilt
+     * @param voraussetzungModul Das Modul, das als Voraussetzung benötigt wird
+     * @param voraussetzungstyp Die Art der Voraussetzung (NV oder EV)
+     * @return true, wenn die Voraussetzung bereits vorhanden ist ( sonst false )
+     */
+    private boolean istBereitsVorhanden( Modul modul, Modul voraussetzungModul, String voraussetzungstyp)
+    {
+        List<ModulVoraussetzung> voraussetzungen =
+                modulVoraussetzungRepository.findAllByModulModulId(modul.getModulId());
+
+        for (ModulVoraussetzung v : voraussetzungen) {
+            if (v.getVoraussetzung().getModulId().equals(voraussetzungModul.getModulId())
+                    && v.getVoraussetzungstyp().equals(voraussetzungstyp)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
