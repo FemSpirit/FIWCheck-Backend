@@ -1,10 +1,6 @@
 package FemSpirit.fiwcheckbackend.modul.dto;
 
-import FemSpirit.fiwcheckbackend.stupo.entity.Modulgruppe;
-import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
-
-public record ModulResponseDTO(
-        Long modulId,
+public record ModulDetailResponseDTO(
         String modulnummer,
         String modulBezeichnung,
         String modulBeschreibung,
@@ -17,8 +13,8 @@ public record ModulResponseDTO(
         Integer fliesstInModulgruppennote,
         Boolean zeugnisrelevant,
         Boolean gesamtnotenrelevant,
+        Integer gueltigAb,
         String fachgruppeBezeichnung,  // Für Legende & Farbcodierung im Frontend (Modulübersicht > Alle Module)
-        Stupo stupo,
-        Modulgruppe modulgruppe
+        String modulgruppeBezeichnung
 ) {
 }
