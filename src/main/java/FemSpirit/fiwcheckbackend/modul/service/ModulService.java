@@ -71,9 +71,15 @@ public class ModulService
     {
         if (modulnummer == null)
         {
-            return 1.0;
+            return DEFAULT_RASTER_GROESSE;
         }
         return RASTER_GROESSE_BY_MODULNUMMER.getOrDefault(modulnummer, DEFAULT_RASTER_GROESSE);
+    }
+
+    private String resolveFachgruppeBezeichnung(Modul modul) {
+        return modul.getFachgruppe() != null
+                ? modul.getFachgruppe().getFachgruppeBezeichnung()
+                : null;
     }
 
     /**
@@ -90,6 +96,7 @@ public class ModulService
                 modul.getModulBezeichnung(),
                 modul.getEcts(),
                 modul.getEmpfohlenesSemester(),
+                resolveFachgruppeBezeichnung(modul),
                 resolveRasterGroesse(modul.getModulnummer())
         );
     }
@@ -104,15 +111,11 @@ public class ModulService
      */
     private ModulDetailResponseDTO mapToDetailDTO(Modul modul)
     {
-        // Ternärer Operator: Hat das Modul eine Fachgruppe (ist modul.getFachgruppe() nicht null)?
-        String fachgruppeBezeichnung = modul.getFachgruppe() != null
-                // Wenn ja: Bezeichnung auslesen und in die Variable schreiben
-                ? modul.getFachgruppe().getFachgruppeBezeichnung()
-                // Wenn nein (z. B. Wahlpflichtmodul): null verwenden
-                : null;
-
+        // Ternärer Operator: Hat das Modul eine StuPO (ist modul.getStupo() nicht null)?
         Integer gueltigAb = modul.getStupo() != null
+                // Wenn ja: GueltigAb auslesen und in die Variable schreiben
                 ? modul.getStupo().getGueltigAb()
+                // Wenn nein: null verwenden
                 : null;
 
         String modulgruppeBezeichnung = modul.getModulgruppe() != null
@@ -133,7 +136,7 @@ public class ModulService
                 modul.getZeugnisrelevant(),
                 modul.getGesamtnotenrelevant(),
                 gueltigAb,
-                fachgruppeBezeichnung,
+                resolveFachgruppeBezeichnung(modul),
                 modulgruppeBezeichnung
         );
     }
