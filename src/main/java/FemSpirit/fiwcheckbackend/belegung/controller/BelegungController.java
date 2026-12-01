@@ -20,9 +20,11 @@ public class BelegungController {
 
   // Neue Belegung erstellen
   @PostMapping
-  public ResponseEntity<BelegungResponseDto> createBelegung(@RequestBody BelegungRequestDto request) {
+  public ResponseEntity<BelegungResponseDto> createBelegung(
+    @AuthenticationPrincipal Long userId,
+    @RequestBody BelegungRequestDto request) {
 
-    BelegungResponseDto response = belegungService.createBelegung(request);
+    BelegungResponseDto response = belegungService.createBelegung(userId, request);
 
     return ResponseEntity
             .status(HttpStatus.CREATED)
@@ -44,9 +46,10 @@ public class BelegungController {
   // Belegung loeschen
   @DeleteMapping("/{belegungId}")
   public ResponseEntity<Void> deleteBelegung(
+    @AuthenticationPrincipal Long userId,
     @PathVariable Long belegungId) {
 
-    belegungService.deleteBelegung(belegungId);
+    belegungService.deleteBelegung(userId, belegungId);
 
     return ResponseEntity.noContent().build();
   }

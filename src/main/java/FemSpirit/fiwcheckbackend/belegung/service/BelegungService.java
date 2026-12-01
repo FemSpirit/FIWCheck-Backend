@@ -37,11 +37,26 @@ public class BelegungService {
   }
 
   // Neue Belegung erstellen
-  public BelegungResponseDto createBelegung(BelegungRequestDto request) {
+  public BelegungResponseDto createBelegung(Long userId, BelegungRequestDto request) {
+
+    // Angemeldeten Studenten ueberpruefen
+    if (userId == null) {
+      throw new ResponseStatusException(
+        HttpStatus.UNAUTHORIZED,
+        "Student ist nicht angemeldet");
+    }
+
     // Semesterplan suchen
     Semesterplan semesterplan = semesterplanRepository.findById(request.getSemesterplanId())
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND, "Semesterplan nicht gefunden"));
+
+    // Eigentümer ueberpruefen
+    if (!userId.equals(semesterplan.getStudent().getUserId())) {
+      throw new ResponseStatusException(
+        HttpStatus.FORBIDDEN,
+        "Du darfst diesem Semesterplan keine Belegung hinzufügen");
+    }
 
     //Modul suchen
     Modul modul = modulRepository
@@ -291,14 +306,23 @@ public class BelegungService {
   }
 
   // Belegung loeschen
-  public void deleteBelegung(Long belegungId) {
+  public void deleteBelegung(Long belegungId, Long userId) {
 
-    // Belegung anhand der ID suchen
-    Belegung belegung = belegungRepository.findById(belegungId)
+    // Angemeldeten Studenten ueberpruefen
+    if (userId == null) {
+      throw new ResponseStatusException(
+        HttpStatus.UNAUTHORIZED,
+        "Student ist nicht angemeldet");
+    }
+
+    // Eigene Belegung suchen
+    Belegung belegung = belegungRepository
+      .findByBelegungIdAndSemesterplanStudentUserId(
+        belegungId, userId)
       .orElseThrow(() -> new ResponseStatusException(
-        HttpStatus.NOT_FOUND, "Belegung nicht gefunden"));
+        HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
 
-    // Belegung aus der Datenbank löschen
+    // Belegung aus der Datenbank loeschen
     belegungRepository.delete(belegung);
   }
 }

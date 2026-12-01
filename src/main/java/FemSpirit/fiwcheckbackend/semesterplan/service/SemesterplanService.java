@@ -28,19 +28,18 @@ public class SemesterplanService {
     this.studentRepository = studentRepository;
   }
   // GET Endpunkt
-  public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long studentId) {
+  public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long userId) {
 
-    // 1. Student anhand der ID suchen
-    if (!studentRepository.existsById(studentId)) {
-      throw new ResponseStatusException(
+    // 1. Student anhand der JWT-ID suchen
+    Student student = studentRepository.findById(userId)
+      .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND,
-        "Student mit der ID " + studentId + " nicht gefunden"
-      );
-    }
+        "Student mit der ID " + userId + " nicht gefunden"
+      ));
 
     // 2. Alle Semesterplaene des Studenten aus der Datenbank laden
     List<Semesterplan> semesterplaene =
-      semesterplanRepository.findAllByStudent_UserId(studentId);
+      semesterplanRepository.findAllByStudent_UserId(userId);
 
     // 3. Jeden Semesterplan in ein DTO umwandeln
     return semesterplaene.stream().map(semesterplan -> {
@@ -82,13 +81,13 @@ public class SemesterplanService {
   }
   // POST Endpunkt
   public SemesterplanResponseDto createSemesterplan(
-    SemesterplanRequestDto request) {
+    Long userId, SemesterplanRequestDto request) {
 
-    // 1. Student anhand der ID suchen
-    Student student = studentRepository.findById(request.getStudentId())
+    // 1. Student anhand der JWT-ID suchen
+    Student student = studentRepository.findById(userId)
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND,
-        "Student mit der ID " + request.getStudentId() + " nicht gefunden"
+        "Student mit der ID " + userId + " nicht gefunden"
       ));
 
     // 2. Neuen Semesterplan erstellen
@@ -118,15 +117,22 @@ public class SemesterplanService {
   }
 
   // DELETE Endpunkt
-  public void deleteSemesterplan(Long semesterplanId) {
+  public void deleteSemesterplan(Long userId, Long semesterplanId) {
     // 1. Semesterplan anhand der ID suchen
     Semesterplan semesterplan = semesterplanRepository
       .findById(semesterplanId)
-      .orElseThrow(() -> new RuntimeException(
-        "Semesterplan nicht gefunden"));
-
-
-    // 2. Semesterplan loeschen
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Semesterplan nicht gefunden"
+      ));
+    // 2. Eigentuemerpruefung
+    if (!semesterplan.getStudent().getUserId().equals(userId)) {
+      throw new ResponseStatusException(
+        HttpStatus.FORBIDDEN,
+        "Du darfst diesen Semesterplan nicht löschen"
+      );
+    }
+    // 3. Semesterplan loeschen
     semesterplanRepository.delete(semesterplan);
   }
 

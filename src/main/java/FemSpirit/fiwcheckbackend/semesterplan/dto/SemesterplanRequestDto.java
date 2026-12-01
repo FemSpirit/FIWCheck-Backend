@@ -1,9 +1,13 @@
 package FemSpirit.fiwcheckbackend.semesterplan.dto;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+
 public class SemesterplanRequestDto {
 
+  @NotNull(message = "Das Semester darf nicht leer sein")
+  @Min(value = 1, message = "Das Semester muss mindestens 1 sein")
   private Integer semester;
-  private Long studentId;
 
   public Integer getSemester() {
     return semester;
@@ -13,11 +17,4 @@ public class SemesterplanRequestDto {
     this.semester = semester;
   }
 
-  public Long getStudentId() {
-    return studentId;
-  }
-
-  public void setStudentId(Long studentId) {
-    this.studentId = studentId;
-  }
 }
