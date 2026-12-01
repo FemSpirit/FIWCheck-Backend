@@ -3,7 +3,8 @@ package FemSpirit.fiwcheckbackend.modul;
 import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
 import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
 import FemSpirit.fiwcheckbackend.modul.controller.ModulController;
-import FemSpirit.fiwcheckbackend.modul.dto.ModulResponseDTO;
+import FemSpirit.fiwcheckbackend.modul.dto.ModulDetailResponseDTO;
+import FemSpirit.fiwcheckbackend.modul.dto.ModulUebersichtResponseDTO;
 import FemSpirit.fiwcheckbackend.modul.service.ModulService;
 import FemSpirit.fiwcheckbackend.stupo.entity.Modulgruppe;
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
@@ -47,8 +48,10 @@ class ModulControllerTest {
     private static final String TOKEN = "test-token";
 
     // Variablen für Testdaten
-    private ModulResponseDTO standardModul;
-    private ModulResponseDTO zweitesModul;
+    private ModulDetailResponseDTO DetailModul;
+    private ModulUebersichtResponseDTO erstesUebersichtModul;
+    private ModulUebersichtResponseDTO zweitesUebersichtModul;
+
 
     // wird vor jedem Test ausgeführt und befüllt Variablen
     @BeforeEach
@@ -58,30 +61,25 @@ class ModulControllerTest {
 
         when(jwtUtil.getClaims(TOKEN)).thenReturn(claims);
         when(claims.get("userId", Long.class)).thenReturn(1L);
+        when(claims.get("role", String.class)).thenReturn("STUDENT");
+
         Stupo stupo = new Stupo();
         stupo.setGueltigAb(2024);
 
         Modulgruppe ersteModulgruppe = new Modulgruppe();
         ersteModulgruppe.setModulgruppeBezeichnung("Programmierung");
 
-        standardModul = new ModulResponseDTO(
-                1L, "B11", "Programmierung 1", "Beschreibung 1",
+        DetailModul = new ModulDetailResponseDTO("B11", "Programmierung 1", "Beschreibung 1",
                 5, "SL/PCÜ", "4/2", true, "WiSe", 1,
                 50, true, false,
-                "Informatik", stupo, ersteModulgruppe
+                stupo.getGueltigAb(), "Informatik", ersteModulgruppe.getModulgruppeBezeichnung()
         );
 
-        Stupo zweiteStupo = new Stupo();
-        zweiteStupo.setGueltigAb(2014);
-
-        Modulgruppe zweiteModulgruppe = new Modulgruppe();
-        zweiteModulgruppe.setModulgruppeBezeichnung("Wahlpflichtbereich");
-
-        zweitesModul = new ModulResponseDTO(
-                2L, "B15", "Mathematik 1", "Beschreibung 2",
-                5, "SL/PCÜ", "2/2", false, "SoSe", 2,
-                100, true, false,
-                "Mathematik", zweiteStupo, zweiteModulgruppe
+        erstesUebersichtModul = new ModulUebersichtResponseDTO(
+                1L, "B11", "Programmierung 1", 5, 1, "Informatik",1.0
+        );
+        zweitesUebersichtModul = new ModulUebersichtResponseDTO(
+                2L, "B15", "Mathematik 1", 5, 2, "Informatik", 1.0
         );
     }
 
@@ -89,8 +87,8 @@ class ModulControllerTest {
     @DisplayName("GET /api/module - Sollte alle Module als Liste mit Status 200 OK zurückgeben")
     void should_ReturnListOfAllModules_when_ModulesExist() throws Exception {
         // Arrange: Wenn der Service nach allen Modulen gefragt wird,
-        // gibt er die Liste mit standardModul und zweitesModul zurück
-        given(modulService.getAllModules()).willReturn(List.of(standardModul, zweitesModul));
+        // gibt er die Liste mit erstesUebersichtModul und zweitesUebersichtModul zurück
+        given(modulService.getAllModules()).willReturn(List.of(erstesUebersichtModul, zweitesUebersichtModul));
 
         /*
         Test-Client simuliert HTTP-GET-Anfrage im JSON-Format (MediaType)
@@ -103,8 +101,10 @@ class ModulControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].modulBezeichnung").value(standardModul.modulBezeichnung()))
-                .andExpect(jsonPath("$[0].fachgruppeBezeichnung").value("Informatik"));
+                .andExpect(jsonPath("$[0].modulnummer").value(erstesUebersichtModul.modulnummer()))
+                .andExpect(jsonPath("$[0].modulBezeichnung").value(erstesUebersichtModul.modulBezeichnung()))
+                .andExpect(jsonPath("$[0].fachgruppeBezeichnung").value("Informatik"))
+                .andExpect(jsonPath("$[0].rasterGroesse").value(erstesUebersichtModul.rasterGroesse()));
     }
 
     @Test
@@ -130,21 +130,19 @@ class ModulControllerTest {
     @DisplayName("GET /api/module/{id} - sollte ein spezifisches Modul anhand einer existierenden ID zurückgeben")
     void should_ReturnModule_when_IdExists() throws Exception {
         Long modulId = 1L;
-        // Arrange: Wenn der Service nach dieser modulId gefragt wird, gibt er standardModul zurück
-        given(modulService.getModulById(modulId)).willReturn(standardModul);
+        // Arrange: Wenn der Service nach dieser modulId gefragt wird, gibt er erstesDetailModul zurück
+        given(modulService.getModulById(modulId)).willReturn(DetailModul);
 
         /*
-        Test-Client simuliert HTTP-GET-Anfrage für eine spezifische ID im JSON-Format
-        erwartet HTTP-Status 200 (OK)
-        prüft, ob die zurückgegebene Modul-ID korrekt ist
-        prüft den erwarteten Inhalt (modulBezeichnung) des Moduls
+         * Simuliert einen authentifizierten HTTP-GET-Aufruf für eine vorhandene Modul-ID
+         * und prüft HTTP-Status 200 (OK) sowie modulnummer, modulBezeichnung und fachgruppeBezeichnung.
          */
         mockMvc.perform(get("/api/module/{id}", modulId)
                         .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modulId").value(standardModul.modulId()))
-                .andExpect(jsonPath("$.modulBezeichnung").value(standardModul.modulBezeichnung()))
+                .andExpect(jsonPath("$.modulnummer").value(DetailModul.modulnummer()))
+                .andExpect(jsonPath("$.modulBezeichnung").value(DetailModul.modulBezeichnung()))
                 .andExpect(jsonPath("$.fachgruppeBezeichnung").value("Informatik"));
     }
 
