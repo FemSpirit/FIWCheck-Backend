@@ -3,18 +3,23 @@ package FemSpirit.fiwcheckbackend.user.controller;
 import FemSpirit.fiwcheckbackend.user.dto.UserResponseDTO;
 import FemSpirit.fiwcheckbackend.user.dto.UserUpdateRequestDTO;
 import FemSpirit.fiwcheckbackend.user.service.UserService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
+import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
+import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
+import io.jsonwebtoken.Claims;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -25,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
-@AutoConfigureMockMvc(addFilters = false)
+@Import(SecurityConfiguration.class)
 public class UserUpdateControllerTest {
 
     @Autowired
@@ -33,6 +38,19 @@ public class UserUpdateControllerTest {
     //wandelt in JSON-String um
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
+    private static final String TOKEN = "test-token";
+
+    @BeforeEach
+    void setUp() {
+        Claims claims = mock(Claims.class);
+
+        when(jwtUtil.getClaims(TOKEN)).thenReturn(claims);
+        when(claims.get("userId", Long.class)).thenReturn(1L);
+    }
 
     @Test
     @DisplayName("PUT /user/{id} Aktualisiert Name und Passwort E-Mail bleibt unverändert")
@@ -54,6 +72,7 @@ public class UserUpdateControllerTest {
 
             // ACT & ASSERT
             mockMvc.perform(put("/user/{id}", userId)
+                            .header("Authorization", "Bearer " + TOKEN)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(requestBody))
                     .andExpect(status().isOk())
@@ -78,6 +97,7 @@ public class UserUpdateControllerTest {
 
         // ACT & ASSERT
         mockMvc.perform(put("/user/{id}", userId)
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidBody))
                 .andExpect(status().isBadRequest());
@@ -100,6 +120,7 @@ public class UserUpdateControllerTest {
 
         // ACT & ASSERT
         mockMvc.perform(put("/user/{id}", nonExistingId)
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isNotFound());

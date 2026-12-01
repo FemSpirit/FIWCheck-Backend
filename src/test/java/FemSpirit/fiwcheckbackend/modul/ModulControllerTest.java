@@ -1,16 +1,19 @@
 package FemSpirit.fiwcheckbackend.modul;
 
 import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
+import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
 import FemSpirit.fiwcheckbackend.modul.controller.ModulController;
 import FemSpirit.fiwcheckbackend.modul.dto.ModulResponseDTO;
 import FemSpirit.fiwcheckbackend.modul.service.ModulService;
 import FemSpirit.fiwcheckbackend.stupo.entity.Modulgruppe;
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
+import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -20,11 +23,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ModulController.class)
+@Import(SecurityConfiguration.class)
 class ModulControllerTest {
 
     // in der Variable mockMvc wird Test-Client gespeichert (Mock = simulieren, MVC = Model-View-Controller)
@@ -38,6 +44,7 @@ class ModulControllerTest {
     // wird für JwtAuthenticationFilter im @WebMvcTest-Kontext benötigt
     @MockitoBean
     private JwtUtil jwtUtil;
+    private static final String TOKEN = "test-token";
 
     // Variablen für Testdaten
     private ModulResponseDTO standardModul;
@@ -46,8 +53,13 @@ class ModulControllerTest {
     // wird vor jedem Test ausgeführt und befüllt Variablen
     @BeforeEach
     void setUpTestdata() {
-        Stupo ersteStupo = new Stupo();
-        ersteStupo.setGueltigAb(2024);
+        // Gültigen JWT für die ControllerTests simulieren
+        Claims claims = mock(Claims.class);
+
+        when(jwtUtil.getClaims(TOKEN)).thenReturn(claims);
+        when(claims.get("userId", Long.class)).thenReturn(1L);
+        Stupo stupo = new Stupo();
+        stupo.setGueltigAb(2024);
 
         Modulgruppe ersteModulgruppe = new Modulgruppe();
         ersteModulgruppe.setModulgruppeBezeichnung("Programmierung");
@@ -56,7 +68,7 @@ class ModulControllerTest {
                 1L, "B11", "Programmierung 1", "Beschreibung 1",
                 5, "SL/PCÜ", "4/2", true, "WiSe", 1,
                 50, true, false,
-                "Informatik", ersteStupo, ersteModulgruppe
+                "Informatik", stupo, ersteModulgruppe
         );
 
         Stupo zweiteStupo = new Stupo();
@@ -87,6 +99,7 @@ class ModulControllerTest {
         prüft erwarteten Inhalt (modulBezeichnung) der Elemente
          */
         mockMvc.perform(get("/api/module")
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
@@ -107,6 +120,7 @@ class ModulControllerTest {
         prüft Anzahl der erwarteten Elemente (0 = leere Liste)
          */
         mockMvc.perform(get("/api/module")
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
@@ -126,6 +140,7 @@ class ModulControllerTest {
         prüft den erwarteten Inhalt (modulBezeichnung) des Moduls
          */
         mockMvc.perform(get("/api/module/{id}", modulId)
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.modulId").value(standardModul.modulId()))
@@ -148,6 +163,7 @@ class ModulControllerTest {
         erwartet HTTP-Status 404 (NOT FOUND)
          */
         mockMvc.perform(get("/api/module/{id}", nonExistentId)
+                        .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }

@@ -10,7 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
-
+import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
+import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
+import org.springframework.context.annotation.Import;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
@@ -18,6 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(RoleController.class)
+@Import(SecurityConfiguration.class)
 class RoleControllerTest {
 
     //  Injectet MockMvc: Damit können wir HTTP-Aufrufe (GET, POST, DELETE) simulieren,ohne einen echten Server zu starten.
@@ -29,6 +32,8 @@ class RoleControllerTest {
     @MockitoBean
     private RoleService roleService;
 
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     //Test 1: Erfolgreiches Löschen einer Rolle.
     // Erwartung: Der Service löscht ohne Fehler, der Controller antwortet mit HTTP 204 (No Content).
