@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Component
-@Order(5)
+@Order(6)
 public class ModulVoraussetzungenSeeder implements CommandLineRunner {
     private final ModulRepository modulRepository;
     private final ModulVoraussetzungRepository modulVoraussetzungRepository;
