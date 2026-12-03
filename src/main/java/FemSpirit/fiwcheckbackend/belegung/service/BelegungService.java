@@ -36,6 +36,60 @@ public class BelegungService {
     this.modulVorausetzungRepository = modulVorausetzungRepository;
   }
 
+  // Alle eigenen Belegungen abrufen
+  @Transactional(readOnly = true)
+  public List<BelegungResponseDto> getAllBelegungen(Long userId) {
+
+    // Angemeldete Studentin überprüfen
+    if (userId == null) {
+      throw new ResponseStatusException(
+              HttpStatus.UNAUTHORIZED,
+              "Studentin ist nicht angemeldet");
+    }
+
+    // Alle eigenen Belegungen aus der Datenbank abrufen
+    List<Belegung> belegungen =
+            belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+    // Belegungen in Response DTOs umwandeln
+    return belegungen.stream()
+            .map(this::mapToResponseDto)
+            .toList();
+  }
+
+  // Eigene Belegung anhand der ID abrufen
+  @Transactional(readOnly = true)
+  public BelegungResponseDto getBelegung(
+          Long userId, Long belegungId) {
+
+    // Angemeldete Studentin überprüfen
+    if (userId == null) {
+      throw new ResponseStatusException(
+              HttpStatus.UNAUTHORIZED,
+              "Studentin ist nicht angemeldet");
+    }
+
+    // Belegungs-ID überprüfen
+    if (belegungId == null || belegungId <= 0) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültige Belegungs-ID");
+    }
+
+    // Belegung anhand der ID suchen
+    Belegung belegung = belegungRepository
+            .findByBelegungIdAndSemesterplanStudentUserId(
+                    belegungId, userId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Eigene Belegung nicht gefunden"));
+
+    // Belegung in Response DTO umwandeln
+    return mapToResponseDto(belegung);
+  }
+
+
+
   // Neue Belegung erstellen
   public BelegungResponseDto createBelegung(Long userId, BelegungRequestDto request) {
 
@@ -308,7 +362,7 @@ public class BelegungService {
   // Belegung loeschen
   public void deleteBelegung(Long belegungId, Long userId) {
 
-    // Angemeldeten Studenten ueberpruefen
+    // Angemeldeten Studenten ueberprfen
     if (userId == null) {
       throw new ResponseStatusException(
         HttpStatus.UNAUTHORIZED,
@@ -320,9 +374,29 @@ public class BelegungService {
       .findByBelegungIdAndSemesterplanStudentUserId(
         belegungId, userId)
       .orElseThrow(() -> new ResponseStatusException(
-        HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
+        HttpStatus.NOT_FOUND, "Belegung nicht gefunden"));
 
-    // Belegung aus der Datenbank loeschen
+    //Belegung aus der Datenbank loeschen
     belegungRepository.delete(belegung);
+  }
+
+  // Belegung-Entity in Response DTO umwandeln
+  private BelegungResponseDto mapToResponseDto(Belegung belegung) {
+
+    Modul modul = belegung.getModul();
+
+    BelegungResponseDto response = new BelegungResponseDto();
+
+    response.setBelegungId(belegung.getBelegungId());
+    response.setStatus(belegung.getStatus());
+    response.setTeilnote(belegung.getTeilnote());
+    response.setVersuchsnummer(belegung.getVersuchsnummer());
+
+    response.setModulId(modul.getModulId());
+    response.setModulnummer(modul.getModulnummer());
+    response.setModulName(modul.getModulBezeichnung());
+    response.setEcts(modul.getEcts());
+
+    return response;
   }
 }
