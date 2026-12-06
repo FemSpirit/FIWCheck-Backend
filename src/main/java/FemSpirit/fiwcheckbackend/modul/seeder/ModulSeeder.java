@@ -136,14 +136,14 @@ public class ModulSeeder implements CommandLineRunner
         module2014.add(createModul("B53", "Praxis in Forschung und Entwicklung", "Beschreibung StuPO 2014 - Praxis in Forschung und Entwicklung", 10, "", "PS", false, "WiSe", 5, null, true, true, stupo2014, fgPraxis, null));
         module2014.add(createModul("B54", "BWL 3: Betriebswirtschaftliches Denken und Handeln", "Beschreibung StuPO 2014 - BWL 3: Betriebswirtschaftliches Denken und Handeln", 5, "2", "SL", true, "WiSe", 5, null, true, true, stupo2014, fgWirtschaft, mgBwl));
         module2014.add(createModul("B55", "Besondere Kapitel der Wirtschaftsinformatik", "Beschreibung StuPO 2014 - Besondere Kapitel der Wirtschaftsinformatik", 5, "4", "PCÜ", false, "WiSe", 5, null, true, true, stupo2014, fgWirtschaft, null));
-        module2014.add(createModul("B56", "AWE-Modul 1", "Beschreibung StuPO 2014 - AWE-Modul 1", 2, "2", "PÜ", false, "WiSe", 5, null, true, true, stupo2014, fgFachuebergreifend, null));
-        module2014.add(createModul("B57", "AWE-Modul 2", "Beschreibung StuPO 2014 - AWE-Modul 2", 2, "2", "PÜ", false, "WiSe", 5, null, true, true, stupo2014, fgFachuebergreifend, null));
 
         // StuPO 2014 - 6. Semester (SoSe)
         module2014.add(createModul("B61", "Aktuelle Trends der Informations- und Kommunikationstechnik (IKT)", "Beschreibung StuPO 2014 - Aktuelle Trends der IKT", 5, "2/2", "SL/PCÜ", true, "SoSe", 6, null, true, true, stupo2014, fgInformatik, null));
         module2014.add(createModul("B62", "Usability", "Beschreibung StuPO 2014 - Usability", 6, "2/2", "SL/PCÜ", true, "SoSe", 6, null, true, true, stupo2014, fgInformatik, null));
-        module2014.add(createModul("B63", "Bachelorseminar/Kolloquium", "Beschreibung StuPO 2014 - Bachelorseminar/Kolloquium", 3, "1", "PS", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
-        module2014.add(createModul("B64", "Bachelorarbeit", "Beschreibung StuPO 2014 - Bachelorarbeit", 12, "", "", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
+        module2014.add(createModul("B63", "AWE-Modul 1", "Beschreibung StuPO 2014 - AWE-Modul 1", 2, "2", "PÜ", false, "SoSe", 6, null, true, true, stupo2014, fgFachuebergreifend, null));
+        module2014.add(createModul("B64", "AWE-Modul 2", "Beschreibung StuPO 2014 - AWE-Modul 2", 2, "2", "PÜ", false, "SoSe", 6, null, true, true, stupo2014, fgFachuebergreifend, null));
+        module2014.add(createModul("B65", "Bachelorseminar/Kolloquium", "Beschreibung StuPO 2014 - Bachelorseminar/Kolloquium", 3, "1", "PS", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
+        module2014.add(createModul("B66", "Bachelorarbeit", "Beschreibung StuPO 2014 - Bachelorarbeit", 12, "", "", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
 
         //WP14+WP15 Aequivalenzen für 2014 Module
         List<Modul> wpModule2024 = new ArrayList<>();

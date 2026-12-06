@@ -61,9 +61,14 @@ public class ModulAequivalenzSeeder implements CommandLineRunner
                         new AequivalenzPaar("B55", "WP15"),
                         new AequivalenzPaar("B61", "B55"),
                         new AequivalenzPaar("B62", "B51"),
-                        new AequivalenzPaar("B63", "B65"),
-                        new AequivalenzPaar("B64", "B66")
-        ));
+                        // Hinweis: Gemäß letzter Änderungsordnung der StuPO 2014 (AMBl. 23/20) sind
+                        // B63/B64 die AWE-Module und B65/B66 Kolloquium/Bachelorarbeit
+                        // (in AMBl. 08/24 S. 356 stehen links noch die alten Nummern B63/B64).
+                        new AequivalenzPaar("B63", "B63"),
+                        new AequivalenzPaar("B64", "B64"),
+                        new AequivalenzPaar("B65", "B65"),
+                        new AequivalenzPaar("B66", "B66")
+               ));
 
         for (AequivalenzPaar paar : paare)
         {
