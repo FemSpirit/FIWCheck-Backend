@@ -104,15 +104,15 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
      * @param voraussetzungModulnummer Die Modulnummer des vorausgesetzten Moduls
      * @param voraussetzungstyp        Die Art der Voraussetzung (NV oder EV)
      */
-    private void createVoraussetzung( String modulnummer, String voraussetzungModulnummer, String voraussetzungstyp) {
+    private void createVoraussetzung(String modulnummer, String voraussetzungModulnummer, String voraussetzungstyp) {
 
-        Modul modul = modulRepository.findByModulnummer(modulnummer)
+        Modul modul = modulRepository.findByModulnummerAndStupo_GueltigAb(modulnummer, 2024)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Modul " + modulnummer + " nicht gefunden"));
+                        "Modul " + modulnummer + " (StuPO 2024) nicht gefunden"));
 
-        Modul voraussetzungModul = modulRepository.findByModulnummer(voraussetzungModulnummer)
+        Modul voraussetzungModul = modulRepository.findByModulnummerAndStupo_GueltigAb(voraussetzungModulnummer, 2024)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Voraussetzungsmodul " + voraussetzungModulnummer + " nicht gefunden"));
+                        "Voraussetzungsmodul " + voraussetzungModulnummer + " (StuPO 2024) nicht gefunden"));
 
         ModulVoraussetzung voraussetzung = new ModulVoraussetzung();
         voraussetzung.setModul(modul);
