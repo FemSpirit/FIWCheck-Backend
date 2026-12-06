@@ -5,6 +5,7 @@ import FemSpirit.fiwcheckbackend.modul.entity.ModulAequivalenz;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulAequivalenzRepository;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 @Component
 @Order(7)
+@Profile("aequivalenzen") // TODO: Aktivieren, sobald 2014er-Module und Äquivalenzen freigeschaltet werden
 public class ModulAequivalenzSeeder implements CommandLineRunner
 {
     private record AequivalenzPaar(String altNummer, String neuNummer) {}

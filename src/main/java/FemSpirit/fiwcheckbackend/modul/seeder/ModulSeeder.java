@@ -41,8 +41,9 @@ public class ModulSeeder implements CommandLineRunner
         Stupo stupo2024 = stupoRepository.findByGueltigAb(2024)
                 .orElseThrow(() -> new IllegalStateException("Stupo 2024 nicht gefunden"));
 
-        Stupo stupo2014 = stupoRepository.findByGueltigAb(2014)
-                .orElseThrow(() -> new IllegalStateException("Stupo 2014 nicht gefunden"));
+        // TODO: Erst wieder aktivieren, wenn StuPo 2014 + Äquivalenzen umgesetzt werden
+        //Stupo stupo2014 = stupoRepository.findByGueltigAb(2014)
+        //        .orElseThrow(() -> new IllegalStateException("Stupo 2014 nicht gefunden"));
 
         Modulgruppe mgBwl = modulgruppeRepository.findByModulgruppeBezeichnung("Betriebswirtschaftslehre").orElse(null);
         Modulgruppe mgMathe = modulgruppeRepository.findByModulgruppeBezeichnung("Mathematik").orElse(null);
@@ -101,6 +102,8 @@ public class ModulSeeder implements CommandLineRunner
         module2024.add(createModul("B65", "Bachelorseminar und Abschlusskolloquium", "Hier kommt die Beschreibung für Modul B65 hin", 3, "1", "PS", true, "SoSe", 6, null, true, false, stupo2024, fgPraxis, null));
         module2024.add(createModul("B66", "Bachelorarbeit", "Hier kommt die Beschreibung für Modul B66 hin", 12, "", "", true, "SoSe", 6, null, true, false, stupo2024, fgPraxis, null));
 
+        // TODO: Erst wieder aktivieren, wenn StuPo 2014 + Äquivalenzen umgesetzt werden
+        /*
         List<Modul> module2014 = new ArrayList<>();
 
         // StuPO 2014 - 1. Semester (WiSe)
@@ -150,11 +153,13 @@ public class ModulSeeder implements CommandLineRunner
 
         wpModule2024.add(createModul("WP14", "Besondere Kapitel der Informatik", "Hier kommt die Beschreibung für Modul WP14 hin", 5, "4", "PCÜ", false, "SoSe", 4, null, true, true, stupo2024, fgInformatik, null));
         wpModule2024.add(createModul("WP15", "Besondere Kapitel der Wirtschaftsinformatik", "Hier kommt die Beschreibung für Modul WP15 hin", 5, "4", "PCÜ", false, "WiSe", 5, null, true, true, stupo2024, fgWirtschaft, null));
+        */
+
 
         List<Modul> alleModule = new ArrayList<>();
         alleModule.addAll(module2024);
-        alleModule.addAll(module2014);
-        alleModule.addAll(wpModule2024);
+        //alleModule.addAll(module2014);
+        //alleModule.addAll(wpModule2024);
 
         for (Modul modul : alleModule)
         {
