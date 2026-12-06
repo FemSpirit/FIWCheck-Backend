@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/belegung")
@@ -16,6 +17,17 @@ public class BelegungController {
 
   public BelegungController(BelegungService belegungService) {
     this.belegungService = belegungService;
+  }
+
+  // Alle eigene Belegungen abrufen
+  @GetMapping
+  public ResponseEntity<List<BelegungResponseDto>> getAllBelegungen(
+          @AuthenticationPrincipal Long userId) {
+
+    List<BelegungResponseDto> response =
+            belegungService.getAllBelegungen(userId);
+
+    return ResponseEntity.ok(response);
   }
 
   // Neue Belegung erstellen

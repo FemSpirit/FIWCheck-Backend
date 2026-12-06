@@ -11,6 +11,9 @@ public interface BelegungRepository extends JpaRepository<Belegung, Long> {
   // Alle Belegungen eines bestimmten Semesters abrufen
   List<Belegung> findAllBySemesterplan_SemesterplanId(Long semesterplanId);
 
+  // Alle eigenen Belegungen einer Studentin abrufen
+  List<Belegung> findAllBySemesterplanStudentUserId(Long userId);
+
   // Eigene Belegung anhand der BelegungsID und BenutzerID suchen
   Optional<Belegung> findByBelegungIdAndSemesterplanStudentUserId(
           Long belegungId,
