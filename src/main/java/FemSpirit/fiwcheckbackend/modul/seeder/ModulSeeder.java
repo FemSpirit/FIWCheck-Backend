@@ -40,6 +40,9 @@ public class ModulSeeder implements CommandLineRunner
         Stupo stupo2024 = stupoRepository.findByGueltigAb(2024)
                 .orElseThrow(() -> new IllegalStateException("Stupo 2024 nicht gefunden"));
 
+        Stupo stupo2014 = stupoRepository.findByGueltigAb(2014)
+                .orElseThrow(() -> new IllegalStateException("Stupo 2014 nicht gefunden"));
+
         Modulgruppe mgBwl = modulgruppeRepository.findByModulgruppeBezeichnung("Betriebswirtschaftslehre").orElse(null);
         Modulgruppe mgMathe = modulgruppeRepository.findByModulgruppeBezeichnung("Mathematik").orElse(null);
         Modulgruppe mgProg = modulgruppeRepository.findByModulgruppeBezeichnung("Programmierung").orElse(null);
@@ -92,7 +95,8 @@ public class ModulSeeder implements CommandLineRunner
         );
 
         for (Modul modul : module) {
-            if (modulRepository.findByModulnummer(modul.getModulnummer()).isEmpty()) {
+            Integer stupoJahr = modul.getStupo().getGueltigAb();
+            if (modulRepository.findByModulnummerAndStupo_GueltigAb(modul.getModulnummer(), stupoJahr).isEmpty()) {
                 modulRepository.save(modul);
             }
         }
