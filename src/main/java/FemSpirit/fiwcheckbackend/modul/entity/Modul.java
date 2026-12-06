@@ -5,8 +5,13 @@ import FemSpirit.fiwcheckbackend.stupo.entity.Modulgruppe;
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import jakarta.persistence.*;
 
+// jede Kombi modul + stupo ist eindeutig,
+// es können somit auch modulnummer mehrfach eingetragen sein
 @Entity
-@Table(name = "modul")
+@Table(name = "modul",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"modulnummer", "stupo_id"})
+        })
 public class Modul {
 
     @Id
@@ -14,7 +19,7 @@ public class Modul {
     @Column(name = "modul_id")
     private Long modulId;
 
-    @Column(length = 10, unique = true, nullable = false)
+    @Column(length = 10, nullable = false)
     private String modulnummer;
 
     @Column(length = 50, nullable = false)
