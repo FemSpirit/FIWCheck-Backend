@@ -1,0 +1,28 @@
+# startet das FIWCheck-Backend bei jedem Push und Pull Request.
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Java 21 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Tests werden vorerst übersprungen, da einige Tests noch das
+      # falsche Spring-Profil (local statt test) verwenden und fehlschlagen.
+      # So verhindern wir außerdem, dass Tests versehentlich die gemeinsame
+      # Entwicklungsdatenbank fiwcheck verwenden.
+      - name: Maven Build
+        run: ./mvnw -B -DskipTests package

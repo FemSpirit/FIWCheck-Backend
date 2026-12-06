@@ -40,3 +40,5 @@ replay_pid*
 target/
 .postman/
 postman/
+
+.env
