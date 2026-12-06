@@ -116,7 +116,7 @@ public class ModulSeeder implements CommandLineRunner
         module2014.add(createModul("B22", "Rechnernetze", "Beschreibung StuPO 2014 - Rechnernetze", 6, "2/2", "SL/PCÜ", true, "SoSe", 2, null, true, true, stupo2014, fgInformatik, null));
         module2014.add(createModul("B23", "Softwaretechnik", "Beschreibung StuPO 2014 - Softwaretechnik", 5, "2/2", "SL/PCÜ", true, "SoSe", 2, null, true, true, stupo2014, fgInformatik, mgSwe));
         module2014.add(createModul("B24", "BWL 2: Rechnungswesen", "Beschreibung StuPO 2014 - BWL 2: Rechnungswesen", 5, "2/2", "SL/PÜ", true, "SoSe", 2, null, true, true, stupo2014, fgWirtschaft, mgBwl));
-        module2014.add(createModul("B25", "Betriebliche Anwendungen", "Beschreibung StuPO 2014 - Betriebliche Anwendungen", 5, "2/2", "SL/PÜ", true, "SoSe", 2, null, true, true, stupo2014, fgWirtschaft, null));
+        module2014.add(createModul("B25a", "Mathematik 2", "Beschreibung StuPO 2014 - Mathematik 2", 5, "2/2", "SL/PÜ", true, "SoSe", 2, null, true, true, stupo2014, fgInformatik, null));
         module2014.add(createModul("B26", "Fremdsprache 2", "Beschreibung StuPO 2014 - Fremdsprache 2", 4, "4", "PÜ", false, "SoSe", 2, null, true, true, stupo2014, fgFachuebergreifend, mgGewFS));
 
         // StuPO 2014 - 3. Semester (WiSe)
