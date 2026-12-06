@@ -1,4 +1,4 @@
-# startet das FIWCheck-Backend bei jedem Push und Pull Request.
+# Startet das FIWCheck-Backend bei jedem Push und Pull Request.
 name: Backend CI
 
 on:
@@ -23,6 +23,10 @@ jobs:
       # Tests werden vorerst übersprungen, da einige Tests noch das
       # falsche Spring-Profil (local statt test) verwenden und fehlschlagen.
       # So verhindern wir außerdem, dass Tests versehentlich die gemeinsame
-      # Entwicklungsdatenbank fiwcheck verwenden.
+      # Entwicklungsdatenbank verwenden.
       - name: Maven Build
         run: ./mvnw -B -DskipTests package
+
+      # Erstellt das Docker-Image zur Überprüfung.
+      - name: Docker Image bauen
+        run: docker build -t fiwcheck-backend:test .
