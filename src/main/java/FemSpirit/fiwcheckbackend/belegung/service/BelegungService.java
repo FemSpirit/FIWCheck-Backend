@@ -57,6 +57,39 @@ public class BelegungService {
             .toList();
   }
 
+  // Eigene Belegung anhand der ID abrufen
+  @Transactional(readOnly = true)
+  public BelegungResponseDto getBelegung(
+          Long userId, Long belegungId) {
+
+    // Angemeldete Studentin überprüfen
+    if (userId == null) {
+      throw new ResponseStatusException(
+              HttpStatus.UNAUTHORIZED,
+              "Studentin ist nicht angemeldet");
+    }
+
+    // Belegungs-ID überprüfen
+    if (belegungId == null || belegungId <= 0) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Ungültige Belegungs-ID");
+    }
+
+    // Belegung anhand der ID suchen
+    Belegung belegung = belegungRepository
+            .findByBelegungIdAndSemesterplanStudentUserId(
+                    belegungId, userId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Eigene Belegung nicht gefunden"));
+
+    // Belegung in Response DTO umwandeln
+    return mapToResponseDto(belegung);
+  }
+
+
+
   // Neue Belegung erstellen
   public BelegungResponseDto createBelegung(Long userId, BelegungRequestDto request) {
 

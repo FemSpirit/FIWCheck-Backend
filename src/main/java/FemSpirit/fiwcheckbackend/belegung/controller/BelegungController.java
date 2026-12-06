@@ -19,7 +19,12 @@ public class BelegungController {
     this.belegungService = belegungService;
   }
 
-  // Alle eigene Belegungen abrufen
+  /**
+   * Ruft alle Belegungen der angemeldeten Studentin ab
+   * Sind keine Belegungen vorhanden, wird eine leere Liste zurückgegeben
+   * @param userId der angemeldeten Studentin aus dem JWT
+   * @return HTTP 200 mit einer Liste der eigenen Belegungen
+   */
   @GetMapping
   public ResponseEntity<List<BelegungResponseDto>> getAllBelegungen(
           @AuthenticationPrincipal Long userId) {
@@ -30,7 +35,33 @@ public class BelegungController {
     return ResponseEntity.ok(response);
   }
 
-  // Neue Belegung erstellen
+  /**
+   * Ruft eine einzelne Belegung der angemeldeten Studentin
+   * anhand ihrer Belegungs-ID ab
+   * Der Zugriff auf fremde Belegungen wird verhindert
+   * @param userId der angemeldeten Studentin aus dem JWT
+   * @param belegungId der abzurufenden Belegung
+   * @return HTTP 200 mit den Daten der gefundenen Belegung
+   */
+  @GetMapping("/{belegungId}")
+  public ResponseEntity<BelegungResponseDto> getBelegung(
+          @AuthenticationPrincipal Long userId,
+          @PathVariable("belegungId") Long belegungId) {
+
+    BelegungResponseDto response =
+            belegungService.getBelegung(userId, belegungId);
+
+    return ResponseEntity.ok(response);
+  }
+
+  /**
+   * Erstellt eine neue Belegung und ordnet sie einem Modul
+   * sowie einem Semesterplan der angemeldeten Studentin zu
+   * Die Belegung wird dauerhaft in der Datenbank gespeichert
+   * @param userId der angemeldeten Studentin aus dem JWT
+   * @param request Daten der zu erstellenden Belegung
+   * @return HTTP 201 mit den Daten der erstellten Belegung
+   */
   @PostMapping
   public ResponseEntity<BelegungResponseDto> createBelegung(
     @AuthenticationPrincipal Long userId,
@@ -43,7 +74,15 @@ public class BelegungController {
             .body(response);
   }
 
-  // Bestehende Belegung aktualisieren
+  /**
+   * Aktualisiert eine bestehende Belegung der angemeldeten Studentin.
+   * Dabei können der Belegungsstatus, die Teilnote und
+   * die Versuchsnummer geändert werden.
+   *
+   * @param userId der angemeldeten Studentin aus dem JWT
+   * @param request Belegungs-ID und zu aktualisierende Daten
+   * @return HTTP 200 mit den Daten der aktualisierten Belegung
+   */
   @PutMapping
   public ResponseEntity<BelegungResponseDto> updateBelegung(
           @AuthenticationPrincipal Long userId,
@@ -55,7 +94,13 @@ public class BelegungController {
     return ResponseEntity.ok(response);
   }
 
-  // Belegung loeschen
+  /**
+   * Löscht eine Belegung anhand ihrer Belegungs-ID
+   * Die Löschung wird an den BelegungService delegiert
+   * @param userId der angemeldeten Studentin aus dem JWT
+   * @param belegungId der zu löschenden Belegung
+   * @return HTTP 204 ohne Antwortinhalt bei erfolgreicher Löschung
+   */
   @DeleteMapping("/{belegungId}")
   public ResponseEntity<Void> deleteBelegung(
     @AuthenticationPrincipal Long userId,
