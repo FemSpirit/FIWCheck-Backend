@@ -145,9 +145,16 @@ public class ModulSeeder implements CommandLineRunner
         module2014.add(createModul("B63", "Bachelorseminar/Kolloquium", "Beschreibung StuPO 2014 - Bachelorseminar/Kolloquium", 3, "1", "PS", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
         module2014.add(createModul("B64", "Bachelorarbeit", "Beschreibung StuPO 2014 - Bachelorarbeit", 12, "", "", true, "SoSe", 6, null, true, false, stupo2014, fgPraxis, null));
 
+        //WP14+WP15 Aequivalenzen für 2014 Module
+        List<Modul> wpModule2024 = new ArrayList<>();
+
+        wpModule2024.add(createModul("WP14", "Besondere Kapitel der Informatik", "Hier kommt die Beschreibung für Modul WP14 hin", 5, "4", "PCÜ", false, "SoSe", 4, null, true, true, stupo2024, fgInformatik, null));
+        wpModule2024.add(createModul("WP15", "Besondere Kapitel der Wirtschaftsinformatik", "Hier kommt die Beschreibung für Modul WP15 hin", 5, "4", "PCÜ", false, "WiSe", 5, null, true, true, stupo2024, fgWirtschaft, null));
+
         List<Modul> alleModule = new ArrayList<>();
         alleModule.addAll(module2024);
         alleModule.addAll(module2014);
+        alleModule.addAll(wpModule2024);
 
         for (Modul modul : alleModule)
         {
