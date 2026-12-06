@@ -1,0 +1,27 @@
+
+# Startet eine lokale PostgreSQL-Datenbank für FIWCheck über Docker.
+# So haben alle im Team die gleiche Datenbankumgebung zum Entwickeln.
+# Unsere gemeinsame HTW-Ocean-Datenbank bleibt davon unberührt.
+name: fiwcheck
+
+services:
+  db:
+    image: postgres:17.10-alpine
+    environment:
+      POSTGRES_DB: fiwcheck-backend
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fiwcheck-backend"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:
+
+  
