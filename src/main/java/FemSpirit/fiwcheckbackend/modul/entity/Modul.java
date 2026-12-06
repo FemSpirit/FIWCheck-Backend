@@ -22,7 +22,7 @@ public class Modul {
     @Column(length = 10, nullable = false)
     private String modulnummer;
 
-    @Column(length = 50, nullable = false)
+    @Column(length = 100, nullable = false)
     private String modulBezeichnung;
 
     @Column(columnDefinition = "TEXT", nullable = false)
