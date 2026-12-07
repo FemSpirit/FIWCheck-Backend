@@ -20,7 +20,7 @@ public class SemesterplanController {
     this.semesterplanService = semesterplanService;
   }
 
-  // GET Endpunkt
+  // Alle Semesterplaene der Studentin abrufen
   @GetMapping
   public ResponseEntity<List<SemesterplanResponseDto>> getSemesterplan(
     @AuthenticationPrincipal Long userId) {
@@ -30,7 +30,7 @@ public class SemesterplanController {
 
     return ResponseEntity.ok(response);
   }
-  // Einen bestimmten Semesterplan aufrufen
+  // Einen bestimmten Semesterplan abrufen
   @GetMapping("/{semesterplanId}")
   public ResponseEntity<SemesterplanResponseDto> getSemesterplanById(
     @AuthenticationPrincipal Long userId,
@@ -42,7 +42,7 @@ public class SemesterplanController {
     return ResponseEntity.ok(response);
   }
 
-  // POST Endpunkt
+  // Einen neuen Semesterplan erstellen
   @PostMapping
   public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
     @AuthenticationPrincipal Long userId,
@@ -56,7 +56,7 @@ public class SemesterplanController {
       .body(response);
   }
 
-  // DELETE Endpunkt
+  // Einen bestimmten Semesterplan loeschen
   @DeleteMapping("/{semesterplanId}")
   public ResponseEntity<Void> deleteSemesterplan(
     @AuthenticationPrincipal Long userId,
