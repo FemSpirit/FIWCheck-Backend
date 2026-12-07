@@ -30,6 +30,17 @@ public class SemesterplanController {
 
     return ResponseEntity.ok(response);
   }
+  // Einen bestimmten Semesterplan aufrufen
+  @GetMapping("/{semesterplanId}")
+  public ResponseEntity<SemesterplanResponseDto> getSemesterplanById(
+    @AuthenticationPrincipal Long userId,
+    @PathVariable Long semesterplanId) {
+
+    SemesterplanResponseDto response =
+      semesterplanService.getSemesterplanById(userId, semesterplanId);
+
+    return ResponseEntity.ok(response);
+  }
 
   // POST Endpunkt
   @PostMapping

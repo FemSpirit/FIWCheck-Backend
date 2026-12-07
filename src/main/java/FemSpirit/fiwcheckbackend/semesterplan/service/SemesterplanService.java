@@ -7,6 +7,7 @@ import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -79,6 +80,61 @@ public class SemesterplanService {
 
     }).collect(Collectors.toList());
   }
+// GET Endpunkt fuer einen bestimmten Semesterplan
+  @Transactional(readOnly = true)
+  public SemesterplanResponseDto getSemesterplanById(
+    Long userId, Long semesterplanId) {
+
+    // 1. Semesterplan anhand der ID suchen
+    Semesterplan semesterplan = semesterplanRepository
+      .findById(semesterplanId)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Semesterplan nicht gefunden"
+      ));
+
+    // 2. Prüfen, ob der Semesterplan dem angemeldeten Studenten gehört
+    if (!semesterplan.getStudent().getUserId().equals(userId)) {
+      throw new ResponseStatusException(
+        HttpStatus.FORBIDDEN,
+        "Du darfst diesen Semesterplan nicht abrufen"
+      );
+    }
+
+    // 3. Belegungen des Semesterplans in DTOs umwandeln
+    List<BelegungResponseDto> belegungDtos =
+      semesterplan.getBelegungen().stream().map(belegung -> {
+
+        BelegungResponseDto dto = new BelegungResponseDto();
+
+        dto.setBelegungId(belegung.getBelegungId());
+        dto.setStatus(belegung.getStatus());
+        dto.setTeilnote(belegung.getTeilnote());
+        dto.setVersuchsnummer(belegung.getVersuchsnummer());
+
+        if (belegung.getModul() != null) {
+          dto.setModulId(belegung.getModul().getModulId());
+          dto.setModulnummer(belegung.getModul().getModulnummer());
+          dto.setModulName(belegung.getModul().getModulBezeichnung());
+          dto.setEcts(belegung.getModul().getEcts());
+        }
+
+        return dto;
+
+      }).collect(Collectors.toList());
+
+    // 4. Semesterplan-DTO zusammenbauen
+    SemesterplanResponseDto responseDto =
+      new SemesterplanResponseDto();
+
+    responseDto.setSemesterplanId(semesterplan.getSemesterplanId());
+    responseDto.setSemester(semesterplan.getSemester());
+    responseDto.setStudentId(semesterplan.getStudent().getUserId());
+    responseDto.setBelegungen(belegungDtos);
+
+    return responseDto;
+  }
+
   // POST Endpunkt
   public SemesterplanResponseDto createSemesterplan(
     Long userId, SemesterplanRequestDto request) {
