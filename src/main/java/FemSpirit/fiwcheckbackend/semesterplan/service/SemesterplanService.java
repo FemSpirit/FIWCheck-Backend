@@ -7,6 +7,7 @@ import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -80,6 +81,7 @@ public class SemesterplanService {
     }).collect(Collectors.toList());
   }
   // POST Endpunkt
+  @Transactional
   public SemesterplanResponseDto createSemesterplan(
     Long userId, SemesterplanRequestDto request) {
 
@@ -90,17 +92,27 @@ public class SemesterplanService {
         "Student mit der ID " + userId + " nicht gefunden"
       ));
 
-    // 2. Neuen Semesterplan erstellen
+    // 2. Alle Semesterplaene des eingeloggten Studenten laden
+    List<Semesterplan> semesterplaene =
+      semesterplanRepository.findAllByStudent_UserId(userId);
+
+    // 3. Naechste Semesterzahl bestimmen
+    int neuesSemester = semesterplaene.stream()
+      .mapToInt(Semesterplan::getSemester)
+      .max()
+      .orElse(0) + 1;
+
+    // 4. Neuen Semesterplan erstellen
     Semesterplan semesterplan = new Semesterplan();
 
-    semesterplan.setSemester(request.getSemester());
+    semesterplan.setSemester(neuesSemester);
     semesterplan.setStudent(student);
 
-    // 3. Semesterplan in der Datenbank speichern
+    // 5. Semesterplan in der Datenbank speichern
     Semesterplan gespeicherterSemesterplan =
       semesterplanRepository.save(semesterplan);
 
-    // 4. Gespeicherten Semesterplan in ein Response-DTO umwandeln
+    // 6. Gespeicherten Semesterplan in ein Response-DTO umwandeln
     SemesterplanResponseDto responseDto =
       new SemesterplanResponseDto();
 
