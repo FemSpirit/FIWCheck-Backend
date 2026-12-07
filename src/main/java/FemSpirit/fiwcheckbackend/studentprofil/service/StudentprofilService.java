@@ -39,7 +39,8 @@ public class StudentprofilService {
                 student.getStupo() != null ? student.getStupo().getStupoId() : null,
                 student.getStupo() != null ? student.getStupo().getGueltigAb() : null,
                 student.getStudiumBeginn(),
-                student.getAweVariante()
+                student.getAweVariante(),
+                student.getVollzeit()
         );
     }
 
@@ -74,6 +75,7 @@ public class StudentprofilService {
         student.setStupo(stupo);
         student.setStudiumBeginn(request.startsemester());
         student.setAweVariante(request.aweVariante());
+        student.setVollzeit(request.vollzeit());
 
         Student gespeicherterStudent = studentRepository.save(student);
         return mapToResponseDTO(gespeicherterStudent);
@@ -86,7 +88,8 @@ public class StudentprofilService {
                 student.getStupo() != null ? student.getStupo().getStupoId() : null,
                 student.getStupo() != null ? student.getStupo().getGueltigAb() : null,
                 student.getStudiumBeginn(),
-                student.getAweVariante()
+                student.getAweVariante(),
+                student.getVollzeit()
         );
     }
 }
