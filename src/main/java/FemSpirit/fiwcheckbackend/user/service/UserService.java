@@ -74,6 +74,17 @@ public class UserService {
                         HttpStatus.INTERNAL_SERVER_ERROR, "Rolle 'student' wurde nicht gefunden."));
     }
 
+    /**
+     * Registriert eine neue Studentin und speichert ihre Zugangsdaten
+     * samt Studieninformationen: StuPo, Startsemester , Studienform
+     *
+     *
+     * @param request Registrierungsdaten einschließlich der Studieninformationen
+     * @return die Antwort mit Benutzer-ID, Username und E-Mail-Adresse
+     * @throws ResponseStatusException wenn die E-Mail-Domain ungültig ist,
+     *         die E-Mail bereits registriert ist oder die ausgewählte StuPO
+     *         nicht existiert
+     */
     @Transactional
     public UserResponseDTO registrieren(UserRequestDTO request) {
 
@@ -131,7 +142,11 @@ public class UserService {
         );
     }
 
-    // 2. Alle User abrufen
+    /**
+     * Ruft alle Benutzer aus der Datenbank ab.
+     *
+     * @return Liste aller Benutzer
+     */
     public List<UserResponseDTO> getAllUsers() {
         return userRepository.findAll().stream()
                 .map(user -> new UserResponseDTO(
@@ -173,7 +188,17 @@ public class UserService {
             );
         }
     }
-    // name oder passwort akktualisieren
+
+    /**
+     * Aktualisiert den Benutzernamen und/oder das Passwort eines bestehenden Benutzers.
+     *
+     *
+     * @param id ID des Benutzers, dessen Daten aktualisiert werden sollen
+     * @param request neue Benutzerdaten (Benutzername und/oder Passwort)
+     * @return die aktualisierten Benutzerdaten mit Benutzer-ID, Username und E-Mail
+     * @throws ResponseStatusException wenn der Benutzer nicht gefunden wird
+     *         oder keine Berechtigung zur Aktualisierung besitzt
+     */
     @Transactional
     public UserResponseDTO updateUser(Long id, UserUpdateRequestDTO request) {
 
@@ -201,9 +226,13 @@ public class UserService {
         );
     }
 
-
-
-    //User anhand id loeschen
+    /**
+     * Löscht einen bestehenden Benutzer anhand seiner ID.
+     *
+     * @param id ID des Benutzers, der gelöscht werden soll
+     * @throws ResponseStatusException wenn der Benutzer nicht gefunden wird
+     *         oder keine Berechtigung zum Löschen besitzt
+     */
     @Transactional
     public void deleteUser(Long id) {
         checkUserPermission(id);
