@@ -1,6 +1,8 @@
 package FemSpirit.fiwcheckbackend.user.service;
 
 
+import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
+import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import FemSpirit.fiwcheckbackend.user.entity.User;
 import FemSpirit.fiwcheckbackend.user.repository.UserRepository;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
@@ -26,17 +28,20 @@ public class UserService {
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
+    private final StupoRepository  stupoRepository;
 
 
     // Der EntityManager wurde entfernt, da er nicht mehr benötigt wird
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        RoleRepository roleRepository,
-                       StudentRepository studentRepository) {
+                       StudentRepository studentRepository,
+                       StupoRepository stupoRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleRepository = roleRepository;
+        this.stupoRepository = stupoRepository;
 
     }
 
@@ -83,11 +88,19 @@ public class UserService {
                     HttpStatus.CONFLICT, "Diese E-Mail-Adresse ist bereits registriert.");
         }
 
+        Stupo stupo = stupoRepository.findById(request.stupoId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Die ausgewählte StuPO existiert nicht."
+                ));
+
         Student student = new Student();
         student.setUsername(request.username());
         student.setEmail(email);
         student.setPassword(passwortHashen(request.password()));
         student.setRole(holeStudentRolle());
+        student.setStupo(stupo);
+        student.setStudiumBeginn(request.startsemester());
+        student.setVollzeit(request.vollzeit());
 
         // Dank der JPA JOINED-Vererbung reicht ein einziger save()-Befehl.
         // Hibernate speichert den User in app_user und den Studenten in student automatisch.
