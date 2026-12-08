@@ -38,14 +38,34 @@ public class ModulService
      *
      * @return Liste aller {@link ModulUebersichtResponseDTO} inklusive {@code rasterGroesse}
      */
-    public List<ModulUebersichtResponseDTO> getAllModules()
+    public List<ModulUebersichtResponseDTO> getAllModules(Integer semester)
     {
+      // Ohne Semesterparameter werden alle Module zurückgegeben.
+      if (semester == null)
+      {
         return modulRepository.findAll().stream()
-                .map(this::mapToUebersichtDTO)
-                .toList();
+          .map(this::mapToUebersichtDTO)
+          .toList();
+      }
+
+      // Ungueltige Semesterzahlen abfangen.
+      if (semester < 1)
+      {
+        throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Die Semesterzahl muss mindestens 1 sein."
+        );
+      }
+
+      // Ungerade Semester: WiSe, gerade Semester: SoSe.
+      String angebotssemester = semester % 2 == 1 ? "WiSe" : "SoSe";
+
+      return modulRepository.findByAngebotssemester(angebotssemester).stream()
+        .map(this::mapToUebersichtDTO)
+        .toList();
     }
 
-    /**
+  /**
      * holt ein spezifisches Modul anhand seiner ID aus der Datenbank
      * wirft einen HTTP-404-NOT_FOUND-Fehler, falls kein Modul mit dieser ID existiert
      *
