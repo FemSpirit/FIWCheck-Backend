@@ -52,11 +52,11 @@ public class ModulBeschreibungenSeeder implements CommandLineRunner
 
             String markdownContent = readUtf8(resource);
 
-            Optional<Modul> modulOpt = modulRepository.findByModulnummer(modulnummer);
+            Optional<Modul> modulOpt2024 = modulRepository.findByModulnummerAndStupo_GueltigAb(modulnummer, 2024);
 
             // Wenn ein passendes Modul in der Datenbank gefunden wurde: Beschreibung setzen, speichern und Zähler erhöhen
-            if (modulOpt.isPresent()) {
-                Modul modul = modulOpt.get();
+            if (modulOpt2024.isPresent()) {
+                Modul modul = modulOpt2024.get();
                 modul.setModulBeschreibung(markdownContent);
                 modulRepository.save(modul);
                 anzAktualisierteModule++;

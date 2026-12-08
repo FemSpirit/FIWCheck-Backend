@@ -8,8 +8,6 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-// ENTFERNBAR nach DB-Neugenerierung mit @UniqueConstraint (falls nicht anderweitig genutzt):
-import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -27,10 +25,6 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-
-        // --- ENTFERNBAR START: Aufräum-Aufruf für Duplikate (durch @UniqueConstraint + istBereitsVorhanden abgedeckt) ---
-        doppelteVoraussetzungenEntfernen();
-        // --- ENTFERNBAR ENDE ---
 
         // NV ( Notwendige Voraussetzungen )
         createVoraussetzung("B34", "B11", "NV");
@@ -63,39 +57,6 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
         createVoraussetzung("B62", "B25", "EV");
     }
 
-    // --- ENTFERNBAR START: Doppelte Einträge löschen (durch @UniqueConstraint in der DB nicht mehr nötig) ---
-    /**
-     * Entfernt doppelte Modulvoraussetzungen aus der Datenbank.
-     */
-    private void doppelteVoraussetzungenEntfernen() {
-
-        List<ModulVoraussetzung> voraussetzungen =
-                modulVoraussetzungRepository.findAll();
-        List<ModulVoraussetzung> doppelteVoraussetzungen = new ArrayList<>();
-
-        for (int i = 0; i < voraussetzungen.size(); i++) {
-            for (int j = i + 1; j < voraussetzungen.size(); j++) {
-
-                ModulVoraussetzung erste = voraussetzungen.get(i);
-                ModulVoraussetzung zweite = voraussetzungen.get(j);
-
-                if (erste.getModul().getModulId().equals(zweite.getModul().getModulId())
-                        && erste.getVoraussetzung().getModulId()
-                        .equals(zweite.getVoraussetzung().getModulId())
-                        && erste.getVoraussetzungstyp().equals(zweite.getVoraussetzungstyp())) {
-
-                    doppelteVoraussetzungen.add(zweite);
-                }
-            }
-        }
-
-        if (!doppelteVoraussetzungen.isEmpty()) {
-            modulVoraussetzungRepository.deleteAll(doppelteVoraussetzungen);
-        }
-
-    }
-    // --- ENTFERNBAR ENDE ---
-
     /**
      * Erstellt eine Modulvoraussetzung zwischen zwei Modulen und speichert
      * diese in der DB ( sofern diese noch nicht vorhanden ist )
@@ -104,15 +65,15 @@ public class ModulVoraussetzungenSeeder implements CommandLineRunner {
      * @param voraussetzungModulnummer Die Modulnummer des vorausgesetzten Moduls
      * @param voraussetzungstyp        Die Art der Voraussetzung (NV oder EV)
      */
-    private void createVoraussetzung( String modulnummer, String voraussetzungModulnummer, String voraussetzungstyp) {
+    private void createVoraussetzung(String modulnummer, String voraussetzungModulnummer, String voraussetzungstyp) {
 
-        Modul modul = modulRepository.findByModulnummer(modulnummer)
+        Modul modul = modulRepository.findByModulnummerAndStupo_GueltigAb(modulnummer, 2024)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Modul " + modulnummer + " nicht gefunden"));
+                        "Modul " + modulnummer + " (StuPO 2024) nicht gefunden"));
 
-        Modul voraussetzungModul = modulRepository.findByModulnummer(voraussetzungModulnummer)
+        Modul voraussetzungModul = modulRepository.findByModulnummerAndStupo_GueltigAb(voraussetzungModulnummer, 2024)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Voraussetzungsmodul " + voraussetzungModulnummer + " nicht gefunden"));
+                        "Voraussetzungsmodul " + voraussetzungModulnummer + " (StuPO 2024) nicht gefunden"));
 
         ModulVoraussetzung voraussetzung = new ModulVoraussetzung();
         voraussetzung.setModul(modul);

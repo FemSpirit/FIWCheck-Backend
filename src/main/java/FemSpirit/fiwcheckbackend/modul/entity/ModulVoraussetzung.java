@@ -3,7 +3,14 @@ package FemSpirit.fiwcheckbackend.modul.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "modul_voraussetzung")
+@Table(name = "modul_voraussetzung",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_modul_voraussetzung_tupel",
+                        columnNames = {"modul_id", "voraussetzung_modul_id", "voraussetzungstyp"}
+                )
+        }
+)
 public class ModulVoraussetzung {
 
     @Id
