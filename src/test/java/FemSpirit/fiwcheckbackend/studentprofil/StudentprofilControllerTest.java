@@ -56,7 +56,7 @@ public class StudentprofilControllerTest {
         when(jwtUtil.getClaims(token)).thenReturn(claims);
 
         StudentprofilResponseDTO res = new StudentprofilResponseDTO(
-                "Name", email, 2L, 2024,"WiSe 2025/26", 1);
+                "Name", email, 2L, 2024,"WiSe 2025/26", 1, true);
         when(studentprofilService.getStudentprofil(email)).thenReturn(res);
 
 
@@ -107,7 +107,7 @@ public class StudentprofilControllerTest {
         when(jwtUtil.validateToken(token)).thenReturn(true);
         when(jwtUtil.getClaims(token)).thenReturn(claims);
         StudentprofilResponseDTO res = new StudentprofilResponseDTO(
-                "Name", email, 2L, 2024, "WiSe 2025/26", 1);
+                "Name", email, 2L, 2024, "WiSe 2025/26", 1, false);
         when(studentprofilService.updateStudieninformationen(eq(email), any(StudentprofilRequestDTO.class)))
                 .thenReturn(res);
 
@@ -115,7 +115,8 @@ public class StudentprofilControllerTest {
                 {
                     "stupoId": 2,
                     "startsemester": "WiSe 2025/26",
-                    "aweVariante": 1
+                    "aweVariante": 1,
+                    "vollzeit": false
                 }
                 """;
         mockMvc.perform(put("/studentprofil/studieninformationen")
@@ -125,7 +126,8 @@ public class StudentprofilControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stupoId").value(2))
                 .andExpect(jsonPath("$.startsemester").value("WiSe 2025/26"))
-                .andExpect(jsonPath("$.aweVariante").value(1));
+                .andExpect(jsonPath("$.aweVariante").value(1))
+                .andExpect(jsonPath("$.vollzeit").value(false));
     }
 
     /*

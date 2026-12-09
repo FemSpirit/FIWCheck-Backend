@@ -6,6 +6,8 @@ public record StudentprofilResponseDTO(
         Long stupoId,
         Integer stupoGueltigAb,
         String startsemester,
-        Integer aweVariante
+        Integer aweVariante,
+        Boolean vollzeit
+
 ) {
 }

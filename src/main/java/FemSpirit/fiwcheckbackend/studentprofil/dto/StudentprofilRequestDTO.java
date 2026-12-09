@@ -11,6 +11,9 @@ public record StudentprofilRequestDTO(
         String startsemester,
 
         @NotNull(message = "AWE-Variante darf nicht leer sein")
-        Integer aweVariante
+        Integer aweVariante,
+
+         @NotNull(message = "Studienmodell darf nicht leer sein")
+                Boolean vollzeit
 ) {
 }

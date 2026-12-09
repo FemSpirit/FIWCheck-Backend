@@ -67,4 +67,6 @@ public class Student extends User {
     public void setStupo(Stupo stupo) {
         this.stupo = stupo;
     }
+
+
 }
