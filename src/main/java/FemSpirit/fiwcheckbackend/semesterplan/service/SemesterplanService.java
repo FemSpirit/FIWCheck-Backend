@@ -21,13 +21,12 @@ public class SemesterplanService {
   private final SemesterplanRepository semesterplanRepository;
   private final StudentRepository studentRepository;
 
-  public SemesterplanService(
-    SemesterplanRepository semesterplanRepository,
-    StudentRepository studentRepository) {
+  public SemesterplanService(SemesterplanRepository semesterplanRepository, StudentRepository studentRepository) {
 
     this.semesterplanRepository = semesterplanRepository;
     this.studentRepository = studentRepository;
   }
+
   //Alle Semesterplaene der Studentin abrufen
   @Transactional(readOnly = true)
   public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long userId) {
@@ -138,8 +137,9 @@ public class SemesterplanService {
   }
 
   // Einen neuen Semesterplan erstellen
-  public SemesterplanResponseDto createSemesterplan(
-    Long userId, SemesterplanRequestDto request) {
+  // POST Endpunkt
+  @Transactional
+  public SemesterplanResponseDto createSemesterplan(Long userId, SemesterplanRequestDto request) {
 
     // 1. Student anhand der JWT-ID suchen
     Student student = studentRepository.findById(userId)
@@ -173,8 +173,8 @@ public class SemesterplanService {
 
     return responseDto;
   }
-
-  // Einen bestimmten Semesterplan loeschen
+  // Einen Semesterplan loeschen
+  // DELETE Endpunkt
   public void deleteSemesterplan(Long userId, Long semesterplanId) {
     // 1. Semesterplan anhand der ID suchen
     Semesterplan semesterplan = semesterplanRepository

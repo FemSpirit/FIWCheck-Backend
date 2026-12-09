@@ -88,7 +88,7 @@ class ModulControllerTest {
     void should_ReturnListOfAllModules_when_ModulesExist() throws Exception {
         // Arrange: Wenn der Service nach allen Modulen gefragt wird,
         // gibt er die Liste mit erstesUebersichtModul und zweitesUebersichtModul zurück
-        given(modulService.getAllModules()).willReturn(List.of(erstesUebersichtModul, zweitesUebersichtModul));
+        given(modulService.getAllModules(null)).willReturn(List.of(erstesUebersichtModul, zweitesUebersichtModul));
 
         /*
         Test-Client simuliert HTTP-GET-Anfrage im JSON-Format (MediaType)
@@ -112,7 +112,7 @@ class ModulControllerTest {
     void should_ReturnEmptyList_when_NoModulesExist() throws Exception {
         // Arrange: Wenn der Service nach allen Modulen gefragt wird,
         // gibt er eine leere Liste zurück
-        given(modulService.getAllModules()).willReturn(List.of());
+        given(modulService.getAllModules(null)).willReturn(List.of());
 
         /*
         Test-Client simuliert HTTP-GET-Anfrage im JSON-Format (MediaType)
@@ -125,6 +125,64 @@ class ModulControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
+
+  /**
+   * Testet, ob bei einem ungeraden Semester nur WiSe-Module zurückgegeben werden.
+   */
+  @Test
+  @DisplayName("GET /api/module?semester=1 - sollte nur WiSe-Module zurückgeben")
+  void should_ReturnWiSeModules_when_OddSemester() throws Exception {
+
+    given(modulService.getAllModules(1))
+      .willReturn(List.of(erstesUebersichtModul));
+
+    mockMvc.perform(get("/api/module")
+        .param("semester", "1")
+        .header("Authorization", "Bearer " + TOKEN)
+        .contentType(MediaType.APPLICATION_JSON))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.length()").value(1))
+      .andExpect(jsonPath("$[0].modulnummer").value("B11"));
+  }
+
+  /**
+   * Testet, ob bei einem geraden Semester nur SoSe-Module zurückgegeben werden.
+   */
+  @Test
+  @DisplayName("GET /api/module?semester=2 - sollte nur SoSe-Module zurückgeben")
+  void should_ReturnSoSeModules_when_EvenSemester() throws Exception {
+
+    given(modulService.getAllModules(2))
+      .willReturn(List.of(zweitesUebersichtModul));
+
+    mockMvc.perform(get("/api/module")
+        .param("semester", "2")
+        .header("Authorization", "Bearer " + TOKEN)
+        .contentType(MediaType.APPLICATION_JSON))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.length()").value(1))
+      .andExpect(jsonPath("$[0].modulnummer").value("B15"));
+  }
+
+  /**
+   * Testet, ob bei einer ungültigen Semesterzahl (0) der HTTP-Status 400 zurückgegeben wird.
+   */
+  @Test
+  @DisplayName("GET /api/module?semester=0 - sollte Status 400 zurückgeben")
+  void should_ReturnBadRequest_when_SemesterIsInvalid() throws Exception {
+
+    given(modulService.getAllModules(0))
+      .willThrow(new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Die Semesterzahl muss mindestens 1 sein."
+      ));
+
+    mockMvc.perform(get("/api/module")
+        .param("semester", "0")
+        .header("Authorization", "Bearer " + TOKEN)
+        .contentType(MediaType.APPLICATION_JSON))
+      .andExpect(status().isBadRequest());
+  }
 
     @Test
     @DisplayName("GET /api/module/{id} - sollte ein spezifisches Modul anhand einer existierenden ID zurückgeben")
