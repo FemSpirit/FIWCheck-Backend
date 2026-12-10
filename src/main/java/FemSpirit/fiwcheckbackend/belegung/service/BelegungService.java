@@ -91,6 +91,7 @@ public class BelegungService {
 
 
   // Neue Belegung erstellen
+  @Transactional
   public BelegungResponseDto createBelegung(Long userId, BelegungRequestDto request) {
 
     // Angemeldeten Studenten ueberpruefen
@@ -121,11 +122,16 @@ public class BelegungService {
     // Neue Belegung erstellen
     Belegung belegung = new Belegung();
 
+    belegung.setSemesterplan(semesterplan);
+    belegung.setModul(modul);
+
+    // Modulangebot im Semesterplan überprüfen
+    validateModulangebot(belegung);
+    validateModulvoraussetzungen(userId, belegung);
+
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
-    belegung.setSemesterplan(semesterplan);
-    belegung.setModul(modul);
 
     // Neue Belegung in der Datenbank speichern
     Belegung gespeicherteBelegung = belegungRepository.save(belegung);
@@ -310,52 +316,39 @@ public class BelegungService {
     }
   }
   // Modulangebot im jeweiligen Semester überprüfen
+
+  /**
+   * Überprüft, ob das Modul im Angebotssemester des Semesterplans angeboten wird.
+   *
+   * @param belegung die zu überprüfende Belegung
+   */
   private void validateModulangebot(Belegung belegung) {
 
     Semesterplan semesterplan = belegung.getSemesterplan();
     Modul modul = belegung.getModul();
 
-    String studiumBeginn =
-            semesterplan.getStudent().getStudiumBeginn();
-
     Integer semester = semesterplan.getSemester();
 
-    if (studiumBeginn == null
-            || semester == null
-            || semester < 1) {
-
+    if (semester == null || semester < 1) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Studienbeginn oder Semester fehlt");
+        HttpStatus.BAD_REQUEST,
+        "Ungültige Semesterzahl"
+      );
     }
 
-    boolean startImWintersemester;
+    // Ungerade Semester = WiSe, gerade Semester = SoSe
+    String erwartetesAngebotssemester =
+      semester % 2 != 0 ? "WiSe" : "SoSe";
 
-    if (studiumBeginn.startsWith("WiSe")) {
-      startImWintersemester = true;
-
-    } else if (studiumBeginn.startsWith("SoSe")) {
-      startImWintersemester = false;
-
-    } else {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültiger Studienbeginn");
-    }
-
-    boolean ungeradesSemester = semester % 2 != 0;
-
-    String aktuellesSemester =
-            startImWintersemester == ungeradesSemester
-                    ? "WiSe" : "SoSe";
-
-    if (!aktuellesSemester.equalsIgnoreCase(
-            modul.getAngebotssemester())) {
+    if (!erwartetesAngebotssemester.equalsIgnoreCase(
+      modul.getAngebotssemester())) {
 
       throw new ResponseStatusException(
-              HttpStatus.CONFLICT,
-              "Das Modul wird im " + aktuellesSemester
-                      + " nicht angeboten");
+        HttpStatus.BAD_REQUEST,
+        "Das Modul wird nicht im "
+          + erwartetesAngebotssemester
+          + " angeboten."
+      );
     }
   }
 
