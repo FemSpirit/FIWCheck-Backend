@@ -125,10 +125,13 @@ public class BelegungService {
     belegung.setSemesterplan(semesterplan);
     belegung.setModul(modul);
 
-    // Modulangebot im Semesterplan überprüfen
+    // Modulangebot überprüfen
     validateModulangebot(belegung);
+
+    // Modulvoraussetzungen überprüfen
     validateModulvoraussetzungen(userId, belegung);
 
+    // Bestehende Belegung aktualisieren
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
@@ -229,8 +232,9 @@ public class BelegungService {
     // Modulangebot überprüfen
     validateModulangebot(belegung);
 
-// Modulvoraussetzungen überprüfen
+    // Modulvoraussetzungen überprüfen
     validateModulvoraussetzungen(userId, belegung);
+
     // Bestehende Belegung aktualisieren
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
@@ -260,6 +264,12 @@ public class BelegungService {
   }
 
   // Modulvoraussetzungen überprüfen
+  /**
+   * Überprüft, ob alle notwendigen Modulvoraussetzungen erfüllt sind.
+   *
+   * @param userId die ID der angemeldeten Studentin
+   * @param belegung die zu überprüfende Belegung
+   */
   private void validateModulvoraussetzungen(
           Long userId, Belegung belegung) {
 
@@ -274,11 +284,17 @@ public class BelegungService {
 
       String typ = voraussetzung.getVoraussetzungstyp();
 
-      // Empfehlungen sind keine Pflichtvoraussetzungen
-      if ("empfohlen".equalsIgnoreCase(typ)) {
+      // Empfehlungen (EV) sind keine Pflichtvoraussetzungen
+      if ("EV".equalsIgnoreCase(typ)) {
         continue;
       }
 
+      // Nur notwendige Voraussetzungen (NV) werden geprüft
+      if (!"NV".equalsIgnoreCase(typ)) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Unbekannter Modulvoraussetzungstyp: " + typ);
+      }
       List<Belegung> fruehereBelegungen =
               belegungRepository
                       .findAllBySemesterplanStudentUserIdAndModulModulIdAndSemesterplanSemesterLessThan(
@@ -286,26 +302,10 @@ public class BelegungService {
                               vorausgesetztesModul.getModulId(),
                               belegung.getSemesterplan().getSemester());
 
-      boolean erfuellt;
-
-      if ("bestanden".equalsIgnoreCase(typ)) {
-
-        erfuellt = fruehereBelegungen.stream()
+        // Notwendige Voraussetzung muss bestanden sein
+        boolean erfuellt = fruehereBelegungen.stream()
                 .anyMatch(b ->
                         "bestanden".equalsIgnoreCase(b.getStatus()));
-
-      } else if ("belegt".equalsIgnoreCase(typ)) {
-
-        erfuellt = fruehereBelegungen.stream()
-                .anyMatch(b ->
-                        "belegt".equalsIgnoreCase(b.getStatus())
-                                || "bestanden".equalsIgnoreCase(b.getStatus()));
-
-      } else {
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Unbekannter Modulvoraussetzungstyp: " + typ);
-      }
 
       if (!erfuellt) {
         throw new ResponseStatusException(
