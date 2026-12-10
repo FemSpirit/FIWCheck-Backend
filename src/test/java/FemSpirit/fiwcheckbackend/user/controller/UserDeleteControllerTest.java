@@ -45,6 +45,7 @@ class UserDeleteControllerTest {
 
         when(jwtUtil.getClaims(TOKEN)).thenReturn(claims);
         when(claims.get("userId", Long.class)).thenReturn(1L);
+        when(claims.get("role", String.class)).thenReturn("STUDENT");
     }
 
     @Test
