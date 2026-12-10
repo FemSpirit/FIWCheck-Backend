@@ -148,17 +148,26 @@ public class SemesterplanService {
         "Student mit der ID " + userId + " nicht gefunden"
       ));
 
-    // 2. Neuen Semesterplan erstellen
+    // 2. Prüfen, ob für dieses Semester bereits ein Semesterplan existiert
+    if (semesterplanRepository.existsByStudentUserIdAndSemester(
+      userId, request.getSemester())) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Für dieses Semester existiert bereits ein Semesterplan."
+      );
+    }
+
+    // 3. Neuen Semesterplan erstellen
     Semesterplan semesterplan = new Semesterplan();
 
     semesterplan.setSemester(request.getSemester());
     semesterplan.setStudent(student);
 
-    // 3. Semesterplan in der Datenbank speichern
+    // 4. Semesterplan in der Datenbank speichern
     Semesterplan gespeicherterSemesterplan =
       semesterplanRepository.save(semesterplan);
 
-    // 4. Gespeicherten Semesterplan in ein Response-DTO umwandeln
+    // 5. Gespeicherten Semesterplan in ein Response-DTO umwandeln
     SemesterplanResponseDto responseDto =
       new SemesterplanResponseDto();
 

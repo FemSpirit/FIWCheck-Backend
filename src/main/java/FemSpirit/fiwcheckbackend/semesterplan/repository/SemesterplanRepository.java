@@ -14,4 +14,6 @@ public interface SemesterplanRepository extends JpaRepository<Semesterplan, Long
 
   // Semesterplan mit der hoechsten Semesterzahl der Studentin finden bzw. der zuletzt erstellte Semesterplan
   Optional<Semesterplan> findTopByStudent_UserIdOrderBySemesterDesc(Long studentId);
+
+  boolean existsByStudentUserIdAndSemester(Long userId, Integer semester);
 }
