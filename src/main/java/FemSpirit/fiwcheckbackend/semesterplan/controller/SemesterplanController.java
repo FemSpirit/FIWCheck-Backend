@@ -1,6 +1,5 @@
 package FemSpirit.fiwcheckbackend.semesterplan.controller;
 
-import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
 import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanResponseDto;
 import FemSpirit.fiwcheckbackend.semesterplan.service.SemesterplanService;
 import org.springframework.http.HttpStatus;
@@ -8,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/semesterplan")
@@ -55,19 +53,18 @@ public class SemesterplanController {
   }
 
   /**
-   * Erstellt einen neuen Semesterplan fuer den angemeldeten Studenten.
+   * Erstellt automatisch den naechsten Semesterplan fuer den
+   * angemeldeten Studenten.
    *
    * @param userId ID des angemeldeten Studenten aus dem JWT
-   * @param request Daten des zu erstellenden Semesterplans
    * @return Erstellter Semesterplan mit HTTP 201 Created
    */
   @PostMapping
   public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
-    @AuthenticationPrincipal Long userId,
-    @RequestBody @Valid SemesterplanRequestDto request) {
+    @AuthenticationPrincipal Long userId) {
 
     SemesterplanResponseDto response =
-      semesterplanService.createSemesterplan(userId, request);
+      semesterplanService.createSemesterplan(userId);
 
     return ResponseEntity
       .status(HttpStatus.CREATED)
@@ -75,18 +72,17 @@ public class SemesterplanController {
   }
 
   /**
-   * Loescht einen bestimmten Semesterplan des angemeldeten Studenten.
+   * Loescht automatisch den Semesterplan mit der hoechsten Semesterzahl
+   * des angemeldeten Studenten.
    *
    * @param userId ID des angemeldeten Studenten aus dem JWT
-   * @param semesterplanId ID des zu loeschenden Semesterplans
    * @return Leere Antwort mit HTTP 204 No Content
    */
-  @DeleteMapping("/{semesterplanId}")
+  @DeleteMapping
   public ResponseEntity<Void> deleteSemesterplan(
-    @AuthenticationPrincipal Long userId,
-    @PathVariable Long semesterplanId) {
+    @AuthenticationPrincipal Long userId) {
 
-    semesterplanService.deleteSemesterplan(userId, semesterplanId);
+    semesterplanService.deleteSemesterplan(userId);
 
     return ResponseEntity.noContent().build();
   }
