@@ -20,7 +20,12 @@ public class SemesterplanController {
     this.semesterplanService = semesterplanService;
   }
 
-  // Alle Semesterplaene der Studentin abrufen
+  /**
+   * Ruft alle Semesterplaene des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @return Liste der Semesterplaene mit HTTP 200 OK
+   */
   @GetMapping
   public ResponseEntity<List<SemesterplanResponseDto>> getSemesterplan(
     @AuthenticationPrincipal Long userId) {
@@ -30,7 +35,14 @@ public class SemesterplanController {
 
     return ResponseEntity.ok(response);
   }
-  // Einen bestimmten Semesterplan abrufen
+
+  /**
+   * Ruft einen bestimmten Semesterplan des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @param semesterplanId ID des abzurufenden Semesterplans
+   * @return Semesterplan mit HTTP 200 OK
+   */
   @GetMapping("/{semesterplanId}")
   public ResponseEntity<SemesterplanResponseDto> getSemesterplanById(
     @AuthenticationPrincipal Long userId,
@@ -42,7 +54,13 @@ public class SemesterplanController {
     return ResponseEntity.ok(response);
   }
 
-  // Einen neuen Semesterplan erstellen
+  /**
+   * Erstellt einen neuen Semesterplan fuer den angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @param request Daten des zu erstellenden Semesterplans
+   * @return Erstellter Semesterplan mit HTTP 201 Created
+   */
   @PostMapping
   public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
     @AuthenticationPrincipal Long userId,
@@ -56,7 +74,13 @@ public class SemesterplanController {
       .body(response);
   }
 
-  // Einen bestimmten Semesterplan loeschen
+  /**
+   * Loescht einen bestimmten Semesterplan des angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @param semesterplanId ID des zu loeschenden Semesterplans
+   * @return Leere Antwort mit HTTP 204 No Content
+   */
   @DeleteMapping("/{semesterplanId}")
   public ResponseEntity<Void> deleteSemesterplan(
     @AuthenticationPrincipal Long userId,

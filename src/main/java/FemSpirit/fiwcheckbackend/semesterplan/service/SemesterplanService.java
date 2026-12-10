@@ -15,6 +15,11 @@ import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
 import java.util.ArrayList;
 
+/**
+ * Service zur Verwaltung der Semesterplaene eines Studenten.
+ * Enthaelt die Geschaeftslogik zum Abrufen, Erstellen und Loeschen
+ * von Semesterplaenen.
+ */
 @Service
 public class SemesterplanService {
 
@@ -27,7 +32,13 @@ public class SemesterplanService {
     this.studentRepository = studentRepository;
   }
 
-  //Alle Semesterplaene der Studentin abrufen
+  /**
+   * Ruft alle Semesterplaene des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @return Liste aller Semesterplaene mit den zugehoerigen Belegungen
+   * @throws ResponseStatusException wenn der Student nicht gefunden wird
+   */
   @Transactional(readOnly = true)
   public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long userId) {
 
@@ -81,7 +92,15 @@ public class SemesterplanService {
     }).collect(Collectors.toList());
   }
 
-  // Einen bestimmten Semesterplan abrufen
+  /**
+   * Ruft einen bestimmten Semesterplan des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @param semesterplanId ID des abzurufenden Semesterplans
+   * @return DTO des angeforderten Semesterplans mit seinen Belegungen
+   * @throws ResponseStatusException wenn der Semesterplan nicht gefunden wird
+   *         oder nicht dem angemeldeten Studenten gehoert
+   */
   @Transactional(readOnly = true)
   public SemesterplanResponseDto getSemesterplanById(
     Long userId, Long semesterplanId) {
@@ -136,8 +155,16 @@ public class SemesterplanService {
     return responseDto;
   }
 
-  // Einen neuen Semesterplan erstellen
-  // POST Endpunkt
+  /**
+   * Erstellt einen neuen Semesterplan fuer den angemeldeten Studenten.
+   * Pro Student darf jedes Fachsemester nur einmal vorkommen.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @param request Daten des zu erstellenden Semesterplans
+   * @return DTO des erstellten Semesterplans
+   * @throws ResponseStatusException wenn der Student nicht gefunden wird
+   *         oder bereits ein Semesterplan fuer dieses Fachsemester existiert
+   */
   @Transactional
   public SemesterplanResponseDto createSemesterplan(Long userId, SemesterplanRequestDto request) {
 
@@ -182,8 +209,15 @@ public class SemesterplanService {
 
     return responseDto;
   }
-  // Einen Semesterplan loeschen
-  // DELETE Endpunkt
+
+  /**
+   * Loescht einen bestimmten Semesterplan des angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @param semesterplanId ID des zu loeschenden Semesterplans
+   * @throws ResponseStatusException wenn der Semesterplan nicht gefunden wird
+   *         oder nicht dem angemeldeten Studenten gehoert
+   */
   public void deleteSemesterplan(Long userId, Long semesterplanId) {
     // 1. Semesterplan anhand der ID suchen
     Semesterplan semesterplan = semesterplanRepository
