@@ -19,6 +19,15 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Service zur Verwaltung der Modulbelegungen einer Studentin.
+ *
+ * Übernimmt das Erstellen, Abrufen, Aktualisieren und Löschen
+ * von Belegungen sowie die Prüfung der zugehörigen Geschäftsregeln.
+ *
+ * Dazu gehören die Überprüfung von Modulangeboten,
+ * Modulvoraussetzungen und den erforderlichen ECTS.
+ */
 @Service
 public class BelegungService {
 
@@ -38,7 +47,12 @@ public class BelegungService {
     this.modulVorausetzungRepository = modulVorausetzungRepository;
   }
 
-  // Alle eigenen Belegungen abrufen
+  /**
+   * Ruft alle Belegungen der angemeldeten Studentin ab.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @return Liste aller eigenen Belegungen
+   */
   @Transactional(readOnly = true)
   public List<BelegungResponseDto> getAllBelegungen(Long userId) {
 
@@ -59,7 +73,16 @@ public class BelegungService {
             .toList();
   }
 
-  // Eigene Belegung anhand der ID abrufen
+  /**
+   * Ruft eine einzelne Belegung anhand ihrer ID ab.
+   *
+   * Dabei wird überprüft, ob die Belegung der angemeldeten
+   * Studentin gehört.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param belegungId ID der abzurufenden Belegung
+   * @return die gefundene Belegung
+   */
   @Transactional(readOnly = true)
   public BelegungResponseDto getBelegung(
           Long userId, Long belegungId) {
@@ -92,7 +115,17 @@ public class BelegungService {
 
 
 
-  // Neue Belegung erstellen
+  /**
+   * Erstellt eine neue Belegung.
+   *
+   * Überprüft die Eigentümerschaft des Semesterplans sowie
+   * das Modulangebot, die Modulvoraussetzungen und die
+   * erforderlichen ECTS, bevor die Belegung gespeichert wird.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param request Daten der zu erstellenden Belegung
+   * @return die erstellte Belegung
+   */
   @Transactional
   public BelegungResponseDto createBelegung(Long userId, BelegungRequestDto request) {
 
@@ -159,7 +192,18 @@ public class BelegungService {
 
     return response;
   }
-  // Bestehende Belegung aktualisieren
+
+  /**
+   * Aktualisiert eine bestehende Belegung.
+   *
+   * Überprüft die Eigentümerschaft sowie die übermittelten
+   * Belegungsdaten. Die Modul- und Semesterplanzuordnung
+   * können nicht verändert werden.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param request Daten der zu aktualisierenden Belegung
+   * @return die aktualisierte Belegung
+   */
   @Transactional
   public BelegungResponseDto updateBelegung(
           Long userId, BelegungRequestDto request) {
@@ -268,12 +312,15 @@ public class BelegungService {
     return response;
   }
 
-  // Modulvoraussetzungen überprüfen
   /**
-   * Überprüft, ob alle notwendigen Modulvoraussetzungen erfüllt sind.
+   * Überprüft die notwendigen Modulvoraussetzungen einer Belegung.
    *
-   * @param userId die ID der angemeldeten Studentin
-   * @param belegung die zu überprüfende Belegung
+   * Empfehlungen (EV) werden nicht als Pflichtvoraussetzungen
+   * behandelt. Notwendige Voraussetzungen (NV) müssen in einem
+   * früheren Semester bestanden worden sein.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param belegung zu überprüfende Belegung
    */
   private void validateModulvoraussetzungen(
           Long userId, Belegung belegung) {
@@ -418,11 +465,14 @@ public class BelegungService {
     }
   }
 
-  // Modulangebot im jeweiligen Semester überprüfen
   /**
-   * Überprüft, ob das Modul im Angebotssemester des Semesterplans angeboten wird.
+   * Überprüft, ob das Modul im Angebotssemester des
+   * zugehörigen Semesterplans angeboten wird.
    *
-   * @param belegung die zu überprüfende Belegung
+   * Ungerade Fachsemester entsprechen dem Wintersemester,
+   * gerade Fachsemester dem Sommersemester.
+   *
+   * @param belegung zu überprüfende Belegung
    */
   private void validateModulangebot(Belegung belegung) {
 
@@ -454,7 +504,15 @@ public class BelegungService {
     }
   }
 
-  // Belegung loeschen
+  /**
+   * Löscht eine Belegung anhand ihrer ID.
+   *
+   * Es können ausschließlich Belegungen der angemeldeten
+   * Studentin gelöscht werden.
+   *
+   * @param belegungId ID der zu löschenden Belegung
+   * @param userId ID der angemeldeten Studentin
+   */
   public void deleteBelegung(Long belegungId, Long userId) {
 
     // Angemeldeten Studenten ueberprfen
@@ -475,7 +533,12 @@ public class BelegungService {
     belegungRepository.delete(belegung);
   }
 
-  // Belegung-Entity in Response DTO umwandeln
+  /**
+   * Wandelt eine Belegung-Entity in ein Response-DTO um.
+   *
+   * @param belegung umzuwandelnde Belegung
+   * @return BelegungResponseDto mit den Belegungs- und Moduldaten
+   */
   private BelegungResponseDto mapToResponseDto(Belegung belegung) {
 
     Modul modul = belegung.getModul();
