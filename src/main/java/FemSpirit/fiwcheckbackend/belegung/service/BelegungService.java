@@ -324,13 +324,6 @@ public class BelegungService {
       );
     }
 
-    // Modulangebot überprüfen
-    validateModulangebot(belegung);
-
-    // Modulvoraussetzungen überprüfen
-    validateModulvoraussetzungen(userId, belegung);
-
-    // Bestehende Belegung aktualisieren
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
