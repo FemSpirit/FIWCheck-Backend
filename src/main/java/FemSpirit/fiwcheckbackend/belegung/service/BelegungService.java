@@ -16,6 +16,8 @@ import java.math.BigDecimal;
 import FemSpirit.fiwcheckbackend.modul.entity.ModulVoraussetzung;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Service
 public class BelegungService {
@@ -130,6 +132,9 @@ public class BelegungService {
 
     // Modulvoraussetzungen überprüfen
     validateModulvoraussetzungen(userId, belegung);
+
+    // Ect Vorraussetzungen überprüfen
+    validateEctsVoraussetzungen(userId, belegung);
 
     // Bestehende Belegung aktualisieren
     belegung.setStatus(request.getStatus());
@@ -315,8 +320,105 @@ public class BelegungService {
       }
     }
   }
-  // Modulangebot im jeweiligen Semester überprüfen
 
+  /**
+   * Prüft die ECTS-Voraussetzungen für Fachpraktikum, Bachelorarbeit
+   * und Bachelorseminar.
+   *
+   * Es zählen nur bestandene Module. Jedes Modul wird nur einmal
+   * berücksichtigt, auch wenn mehrere Belegungen dafür existieren.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param belegung zu prüfende Belegung
+   */
+  private void validateEctsVoraussetzungen(Long userId, Belegung belegung) {
+
+    String modulnummer = belegung.getModul().getModulnummer();
+
+    // Nur für diese drei Module gelten die ECTS-Grenzen.
+    if (!modulnummer.equals("B43")
+      && !modulnummer.equals("B66")
+      && !modulnummer.equals("B65")) {
+      return;
+    }
+
+    // Alle Belegungen der Studentin über alle Semesterpläne abrufen.
+    List<Belegung> alleBelegungen =
+      belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+    Set<Long> bestandeneModulIds = new HashSet<>();
+
+    int erreichteEcts = 0;
+    boolean bachelorarbeitBestanden = false;
+
+    for (Belegung vorhandeneBelegung : alleBelegungen) {
+
+      // Die aktuell bearbeitete Belegung nicht mitzählen.
+      if (belegung.getBelegungId() != null
+        && belegung.getBelegungId().equals(
+        vorhandeneBelegung.getBelegungId())) {
+        continue;
+      }
+
+      // Nur bestandene Module berücksichtigen.
+      if (!"bestanden".equalsIgnoreCase(vorhandeneBelegung.getStatus())) {
+        continue;
+      }
+
+      Modul modul = vorhandeneBelegung.getModul();
+
+      // Bachelorarbeit wurde bereits bestanden.
+      if ("B66".equals(modul.getModulnummer())) {
+        bachelorarbeitBestanden = true;
+      }
+
+      // Jedes Modul nur einmal in die ECTS-Summe aufnehmen.
+      if (bestandeneModulIds.add(modul.getModulId())) {
+        erreichteEcts += modul.getEcts();
+      }
+    }
+
+    // B43: Fachpraktikum benötigt mindestens 60 ECTS.
+    if ("B43".equals(modulnummer) && erreichteEcts < 60) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Das Fachpraktikum setzt mindestens 60 bestandene ECTS voraus. "
+          + "Erreicht: " + erreichteEcts
+      );
+    }
+
+    // B66: Bachelorarbeit benötigt mindestens 151 ECTS.
+    if ("B66".equals(modulnummer) && erreichteEcts < 151) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Die Bachelorarbeit setzt mindestens 151 bestandene ECTS voraus. "
+          + "Erreicht: " + erreichteEcts
+      );
+    }
+
+    // B65: Bachelorseminar benötigt mindestens 177 ECTS
+    // und eine bestandene Bachelorarbeit.
+    if ("B65".equals(modulnummer)) {
+
+      if (erreichteEcts < 177) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Das Bachelorseminar setzt mindestens 177 bestandene ECTS voraus. "
+            + "Erreicht: " + erreichteEcts
+        );
+      }
+
+      if (!bachelorarbeitBestanden) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Das Bachelorseminar kann erst belegt werden, "
+            + "wenn die Bachelorarbeit bestanden wurde."
+        );
+      }
+    }
+  }
+
+  // Modulangebot im jeweiligen Semester überprüfen
   /**
    * Überprüft, ob das Modul im Angebotssemester des Semesterplans angeboten wird.
    *
