@@ -119,8 +119,12 @@ public class BelegungService {
    * Erstellt eine neue Belegung.
    *
    * Überprüft die Eigentümerschaft des Semesterplans sowie
-   * das Modulangebot, die Modulvoraussetzungen und die
+   * das Modulangebotssemester, die Modulvoraussetzungen und die
    * erforderlichen ECTS, bevor die Belegung gespeichert wird.
+   *
+   * Ein Modul darf von einer Studentin erneut belegt werden,
+   * wenn alle bisherigen Belegungen dieses Moduls den Status
+   * "durchgefallen" haben.
    *
    * @param userId ID der angemeldeten Studentin
    * @param request Daten der zu erstellenden Belegung
@@ -154,6 +158,19 @@ public class BelegungService {
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND, "Modul nicht gefunden"));
 
+    // Prüfen, ob das Modul bereits belegt wurde.
+    // Eine erneute Belegung ist nur erlaubt, wenn alle bisherigen
+    // Belegungen den Status "durchgefallen" haben.
+    if (belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+      userId,
+      request.getModulId(),
+      "durchgefallen")) {
+
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Dieses Modul wurde bereits belegt und darf nicht erneut belegt werden."
+      );
+    }
     // Neue Belegung erstellen
     Belegung belegung = new Belegung();
 
@@ -166,12 +183,12 @@ public class BelegungService {
     // Modulvoraussetzungen überprüfen
     validateModulvoraussetzungen(userId, belegung);
 
-    // Ect Vorraussetzungen überprüfen
+    // Ect Voraussetzungen überprüfen
     validateEctsVoraussetzungen(userId, belegung);
 
-    // Bestehende Belegung aktualisieren
-    belegung.setStatus(request.getStatus());
-    belegung.setTeilnote(request.getTeilnote());
+
+    belegung.setStatus("belegt");
+    belegung.setTeilnote(null);
     belegung.setVersuchsnummer(request.getVersuchsnummer());
 
     // Neue Belegung in der Datenbank speichern
@@ -201,12 +218,13 @@ public class BelegungService {
    * können nicht verändert werden.
    *
    * @param userId ID der angemeldeten Studentin
+   * @param belegungId ID der zu aktualisierenden Belegung
    * @param request Daten der zu aktualisierenden Belegung
    * @return die aktualisierte Belegung
    */
   @Transactional
   public BelegungResponseDto updateBelegung(
-          Long userId, BelegungRequestDto request) {
+          Long userId, Long belegungId, BelegungRequestDto request) {
 
     // Angemeldete Studentin überprüfen
     if (userId == null) {
@@ -216,8 +234,8 @@ public class BelegungService {
     }
 
     // Belegungs-ID überprüfen
-    if (request.getBelegungId() == null
-            || request.getBelegungId() <= 0) {
+    if (belegungId == null
+            || belegungId <= 0) {
       throw new ResponseStatusException(
               HttpStatus.BAD_REQUEST,
               "Ungültige Belegungs-ID");
@@ -226,18 +244,20 @@ public class BelegungService {
     // Eigene Belegung suchen
     Belegung belegung = belegungRepository
             .findByBelegungIdAndSemesterplanStudentUserId(
-                    request.getBelegungId(), userId)
+                    belegungId, userId)
             .orElseThrow(() -> new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Eigene Belegung nicht gefunden"));
 
     // Status überprüfen
     if (request.getStatus() == null
-            || request.getStatus().isBlank()
-            || request.getStatus().length() > 20) {
+      || (!"belegt".equalsIgnoreCase(request.getStatus())
+      && !"bestanden".equalsIgnoreCase(request.getStatus())
+      && !"durchgefallen".equalsIgnoreCase(request.getStatus()))) {
+
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültiger Belegungsstatus");
+        HttpStatus.BAD_REQUEST,
+        "Ungültiger Belegungsstatus");
     }
 
     // Versuchsnummer überprüfen
@@ -270,12 +290,38 @@ public class BelegungService {
 
     if (note != null &&
             (note.compareTo(new BigDecimal("1.0")) < 0
-                    || note.compareTo(new BigDecimal("5.0")) > 0
+                    || note.compareTo(new BigDecimal("4.0")) > 0
                     || note.stripTrailingZeros().scale() > 1)) {
 
       throw new ResponseStatusException(
               HttpStatus.BAD_REQUEST,
               "Ungültige Note");
+    }
+    // Bei "belegt" darf keine Note vorhanden sein
+    if ("belegt".equalsIgnoreCase(request.getStatus())
+      && note != null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Bei einer offenen Belegung darf keine Note eingetragen werden."
+      );
+    }
+
+    // Bei "durchgefallen" darf keine Note vorhanden sein
+    if ("durchgefallen".equalsIgnoreCase(request.getStatus())
+      && note != null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Bei einer durchgefallenen Belegung darf keine Note eingetragen werden."
+      );
+    }
+
+    // Bei "bestanden" muss eine Note vorhanden sein
+    if ("bestanden".equalsIgnoreCase(request.getStatus())
+      && note == null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Bei einer bestandenen Belegung muss eine Note eingetragen werden."
+      );
     }
 
     // Modulangebot überprüfen
@@ -513,7 +559,7 @@ public class BelegungService {
    * @param belegungId ID der zu löschenden Belegung
    * @param userId ID der angemeldeten Studentin
    */
-  public void deleteBelegung(Long belegungId, Long userId) {
+  public void deleteBelegung(Long userId, Long belegungId) {
 
     // Angemeldeten Studenten ueberprfen
     if (userId == null) {
