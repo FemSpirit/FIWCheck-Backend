@@ -1,6 +1,5 @@
 package FemSpirit.fiwcheckbackend.semesterplan.controller;
 
-import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
 import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanResponseDto;
 import FemSpirit.fiwcheckbackend.semesterplan.service.SemesterplanService;
 import org.springframework.http.HttpStatus;
@@ -8,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/semesterplan")
@@ -20,7 +18,12 @@ public class SemesterplanController {
     this.semesterplanService = semesterplanService;
   }
 
-  // Alle Semesterplaene der Studentin abrufen
+  /**
+   * Ruft alle Semesterplaene des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @return Liste der Semesterplaene mit HTTP 200 OK
+   */
   @GetMapping
   public ResponseEntity<List<SemesterplanResponseDto>> getSemesterplan(
     @AuthenticationPrincipal Long userId) {
@@ -30,7 +33,14 @@ public class SemesterplanController {
 
     return ResponseEntity.ok(response);
   }
-  // Einen bestimmten Semesterplan abrufen
+
+  /**
+   * Ruft einen bestimmten Semesterplan des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @param semesterplanId ID des abzurufenden Semesterplans
+   * @return Semesterplan mit HTTP 200 OK
+   */
   @GetMapping("/{semesterplanId}")
   public ResponseEntity<SemesterplanResponseDto> getSemesterplanById(
     @AuthenticationPrincipal Long userId,
@@ -42,27 +52,37 @@ public class SemesterplanController {
     return ResponseEntity.ok(response);
   }
 
-  // Einen neuen Semesterplan erstellen
+  /**
+   * Erstellt automatisch den naechsten Semesterplan fuer den
+   * angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @return Erstellter Semesterplan mit HTTP 201 Created
+   */
   @PostMapping
   public ResponseEntity<SemesterplanResponseDto> createSemesterplan(
-    @AuthenticationPrincipal Long userId,
-    @RequestBody @Valid SemesterplanRequestDto request) {
+    @AuthenticationPrincipal Long userId) {
 
     SemesterplanResponseDto response =
-      semesterplanService.createSemesterplan(userId, request);
+      semesterplanService.createSemesterplan(userId);
 
     return ResponseEntity
       .status(HttpStatus.CREATED)
       .body(response);
   }
 
-  // Einen bestimmten Semesterplan loeschen
-  @DeleteMapping("/{semesterplanId}")
+  /**
+   * Loescht automatisch den Semesterplan mit der hoechsten Semesterzahl
+   * des angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @return Leere Antwort mit HTTP 204 No Content
+   */
+  @DeleteMapping
   public ResponseEntity<Void> deleteSemesterplan(
-    @AuthenticationPrincipal Long userId,
-    @PathVariable Long semesterplanId) {
+    @AuthenticationPrincipal Long userId) {
 
-    semesterplanService.deleteSemesterplan(userId, semesterplanId);
+    semesterplanService.deleteSemesterplan(userId);
 
     return ResponseEntity.noContent().build();
   }

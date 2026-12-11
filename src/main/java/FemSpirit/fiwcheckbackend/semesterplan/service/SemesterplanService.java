@@ -11,10 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.stream.Collectors;
-import FemSpirit.fiwcheckbackend.semesterplan.dto.SemesterplanRequestDto;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
 import java.util.ArrayList;
 
+/**
+ * Service zur Verwaltung der Semesterplaene eines Studenten.
+ * Enthaelt die Geschaeftslogik zum Abrufen, Erstellen und Loeschen
+ * von Semesterplaenen.
+ */
 @Service
 public class SemesterplanService {
 
@@ -27,7 +31,13 @@ public class SemesterplanService {
     this.studentRepository = studentRepository;
   }
 
-  //Alle Semesterplaene der Studentin abrufen
+  /**
+   * Ruft alle Semesterplaene des angemeldeten Studenten ab.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @return Liste aller Semesterplaene mit den zugehoerigen Belegungen
+   * @throws ResponseStatusException wenn der Student nicht gefunden wird
+   */
   @Transactional(readOnly = true)
   public List<SemesterplanResponseDto> getSemesterplanByStudentId(Long userId) {
 
@@ -81,7 +91,15 @@ public class SemesterplanService {
     }).collect(Collectors.toList());
   }
 
-  // Einen bestimmten Semesterplan abrufen
+  /**
+   * Ruft einen bestimmten Semesterplan des angemeldeten Studenten ab.
+   *
+   * @param userId         ID des angemeldeten Studenten
+   * @param semesterplanId ID des abzurufenden Semesterplans
+   * @return DTO des angeforderten Semesterplans mit seinen Belegungen
+   * @throws ResponseStatusException wenn der Semesterplan nicht gefunden wird
+   *                                 oder nicht dem angemeldeten Studenten gehoert
+   */
   @Transactional(readOnly = true)
   public SemesterplanResponseDto getSemesterplanById(
     Long userId, Long semesterplanId) {
@@ -136,10 +154,20 @@ public class SemesterplanService {
     return responseDto;
   }
 
-  // Einen neuen Semesterplan erstellen
-  // POST Endpunkt
+  /**
+   * Erstellt automatisch den naechsten Semesterplan fuer den
+   * angemeldeten Studenten.
+   * Die Semesterzahl wird anhand des hoechsten vorhandenen
+   * Fachsemesters bestimmt und um eins erhoeht.
+   *
+   * @param userId ID des angemeldeten Studenten
+   * @return DTO des erstellten Semesterplans
+   * @throws ResponseStatusException wenn der Student nicht gefunden wird
+   *                                  oder bereits ein Semesterplan
+   *                                  fuer das berechnete Semester existiert
+   */
   @Transactional
-  public SemesterplanResponseDto createSemesterplan(Long userId, SemesterplanRequestDto request) {
+  public SemesterplanResponseDto createSemesterplan(Long userId) {
 
     // 1. Student anhand der JWT-ID suchen
     Student student = studentRepository.findById(userId)
@@ -148,17 +176,36 @@ public class SemesterplanService {
         "Student mit der ID " + userId + " nicht gefunden"
       ));
 
-    // 2. Neuen Semesterplan erstellen
+    // 2. Alle Semesterplaene des Studenten laden
+    List<Semesterplan> semesterplaene =
+      semesterplanRepository.findAllByStudent_UserId(userId);
+
+    // 3. Naechstes Semester automatisch berechnen
+    int neuesSemester = semesterplaene.stream()
+      .mapToInt(Semesterplan::getSemester)
+      .max()
+      .orElse(0) + 1;
+
+    // 4. Prüfen, ob für dieses Semester bereits ein Semesterplan existiert
+    if (semesterplanRepository.existsByStudentUserIdAndSemester(
+      userId, neuesSemester)) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Für dieses Semester existiert bereits ein Semesterplan."
+      );
+    }
+
+    // 5. Neuen Semesterplan erstellen
     Semesterplan semesterplan = new Semesterplan();
 
-    semesterplan.setSemester(request.getSemester());
+    semesterplan.setSemester(neuesSemester);
     semesterplan.setStudent(student);
 
-    // 3. Semesterplan in der Datenbank speichern
+    // 6. Semesterplan in der Datenbank speichern
     Semesterplan gespeicherterSemesterplan =
       semesterplanRepository.save(semesterplan);
 
-    // 4. Gespeicherten Semesterplan in ein Response-DTO umwandeln
+    // 7. Gespeicherten Semesterplan in ein Response-DTO umwandeln
     SemesterplanResponseDto responseDto =
       new SemesterplanResponseDto();
 
@@ -173,25 +220,27 @@ public class SemesterplanService {
 
     return responseDto;
   }
-  // Einen Semesterplan loeschen
-  // DELETE Endpunkt
-  public void deleteSemesterplan(Long userId, Long semesterplanId) {
-    // 1. Semesterplan anhand der ID suchen
-    Semesterplan semesterplan = semesterplanRepository
-      .findById(semesterplanId)
+
+  /**
+   * Loescht automatisch den Semesterplan mit der hoechsten Semesterzahl
+   * des angemeldeten Studenten.
+   *
+   * @param userId ID des angemeldeten Studenten aus dem JWT
+   * @throws ResponseStatusException wenn kein Semesterplan gefunden wird
+   */
+  @Transactional
+  public void deleteSemesterplan(Long userId) {
+
+    // 1. Hoechsten Semesterplan des Studenten ermitteln
+    Semesterplan letzterSemesterplan = semesterplanRepository
+      .findTopByStudent_UserIdOrderBySemesterDesc(userId)
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND,
-        "Semesterplan nicht gefunden"
+        "Kein Semesterplan gefunden"
       ));
-    // 2. Eigentuemerpruefung
-    if (!semesterplan.getStudent().getUserId().equals(userId)) {
-      throw new ResponseStatusException(
-        HttpStatus.FORBIDDEN,
-        "Du darfst diesen Semesterplan nicht löschen"
-      );
-    }
-    // 3. Semesterplan loeschen
-    semesterplanRepository.delete(semesterplan);
+
+    // 2. Semesterplan loeschen
+    semesterplanRepository.delete(letzterSemesterplan);
   }
 
 }
