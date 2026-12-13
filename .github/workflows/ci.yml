@@ -9,6 +9,9 @@ jobs:
   backend:
     runs-on: ubuntu-latest
 
+    env:
+      SPRING_PROFILES_ACTIVE: test
+
     steps:
       - name: Code auschecken
         uses: actions/checkout@v4
@@ -20,13 +23,11 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # Tests werden vorerst übersprungen, da einige Tests noch das
-      # falsche Spring-Profil (local statt test) verwenden und fehlschlagen.
-      # So verhindern wir außerdem, dass Tests versehentlich die gemeinsame
-      # Entwicklungsdatenbank verwenden.
-      - name: Maven Build
-        run: ./mvnw -B -DskipTests package
+      # Führt alle Tests aus und erstellt das Backend-Paket.
+      - name: Maven Tests und Build
+        run: ./mvnw -B verify
 
       # Erstellt das Docker-Image zur Überprüfung.
       - name: Docker Image bauen
         run: docker build -t fiwcheck-backend:test .
+
