@@ -109,4 +109,43 @@ class BelegungControllerTest
         verify(belegungService).getAllBelegungen(USER_ID);
         verifyNoMoreInteractions(belegungService);
     }
+
+    @Test
+    @DisplayName("GET /api/belegung - Sollte ausschließlich Belegungen der authentifizierten Studentin zurückgeben")
+    void shouldReturnOnlyBelegungenOfAuthenticatedUser() throws Exception {
+        // Given: Ein JWT für eine zweite Studentin (userId = 2L) mit eigener Belegung
+        Long andereUserId = 2L;
+        String andererToken = "other-user-token";
+
+        Claims andereClaims = mock(Claims.class);
+        given(jwtUtil.getClaims(andererToken)).willReturn(andereClaims);
+        given(andereClaims.get("userId", Long.class)).willReturn(andereUserId);
+        given(andereClaims.get("role", String.class)).willReturn("STUDENT");
+
+        BelegungResponseDto belegungStudentinB = new BelegungResponseDto();
+        belegungStudentinB.setBelegungId(99L);
+        belegungStudentinB.setStatus("belegt");
+        belegungStudentinB.setTeilnote(null);
+        belegungStudentinB.setVersuchsnummer(1);
+        belegungStudentinB.setModulId(8L);
+        belegungStudentinB.setModulnummer("B33");
+        belegungStudentinB.setModulName("Datenbanksysteme");
+        belegungStudentinB.setEcts(5);
+
+        given(belegungService.getAllBelegungen(andereUserId))
+                .willReturn(List.of(belegungStudentinB));
+
+        // When & Then
+        mockMvc.perform(get("/api/belegung")
+                        .header("Authorization", "Bearer " + andererToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].belegungId").value(99))
+                .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"));
+
+        verify(belegungService).getAllBelegungen(andereUserId);
+        verifyNoMoreInteractions(belegungService);
+    }
+
+
 }
