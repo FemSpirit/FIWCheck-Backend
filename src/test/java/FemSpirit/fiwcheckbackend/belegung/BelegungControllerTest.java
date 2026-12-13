@@ -147,5 +147,22 @@ class BelegungControllerTest
         verifyNoMoreInteractions(belegungService);
     }
 
+    @Test
+    @DisplayName("GET /api/belegung - Sollte eine leere Liste mit Status 200 OK zurückgeben, wenn keine Belegungen vorliegen")
+    void shouldReturnEmptyListWhenUserHasNoBelegungen() throws Exception {
+        // Given: Authentifizierte Studentin (USER_ID) hat keine Belegungen
+        given(belegungService.getAllBelegungen(USER_ID))
+            .willReturn(List.of());
+
+        // When & Then: HTTP 200 OK und leere JSON-Liste []
+        mockMvc.perform(get("/api/belegung")
+                .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(belegungService).getAllBelegungen(USER_ID);
+        verifyNoMoreInteractions(belegungService);
+    }
+
 
 }
