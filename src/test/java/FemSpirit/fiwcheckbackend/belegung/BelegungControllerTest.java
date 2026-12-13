@@ -102,6 +102,7 @@ class BelegungControllerTest
                 .andExpect(jsonPath("$[1].teilnote").isEmpty())
                 .andExpect(jsonPath("$[1].versuchsnummer").value(1))
                 .andExpect(jsonPath("$[1].modulId").value(6))
+                .andExpect(jsonPath("$[1].modulnummer").value("B12"))
                 .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
                 .andExpect(jsonPath("$[1].ects").value(6));
 
