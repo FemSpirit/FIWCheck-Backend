@@ -19,9 +19,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -162,6 +160,18 @@ class BelegungControllerTest
 
         verify(belegungService).getAllBelegungen(USER_ID);
         verifyNoMoreInteractions(belegungService);
+    }
+
+    @Test
+    @DisplayName("GET /api/belegung - Sollte den Zugriff ohne JWT mit Status 401 Unauthorized ablehnen")
+    void shouldRejectRequestWhenJwtIsMissing() throws Exception {
+        // Given: Kein Authorization-Header / kein JWT vorhanden
+
+        // When & Then
+        mockMvc.perform(get("/api/belegung"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(belegungService);
     }
 
 
