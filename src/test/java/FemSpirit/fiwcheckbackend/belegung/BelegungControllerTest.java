@@ -4,19 +4,31 @@ import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
 import FemSpirit.fiwcheckbackend.belegung.controller.BelegungController;
 import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
+import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BelegungController.class)
+@Import(SecurityConfiguration.class)
 class BelegungControllerTest
 {
     @Autowired
@@ -26,7 +38,7 @@ class BelegungControllerTest
     private BelegungService belegungService;
 
     @MockitoBean
-    private JwtUtil  jwtUtil;
+    private JwtUtil jwtUtil;
 
     private static final String TOKEN = "test-token";
     private static final Long USER_ID = 1L;
@@ -41,8 +53,8 @@ class BelegungControllerTest
         // Interface Claims für JWT-Nutzdaten; per Mockito definieren wir userId und Rolle für den Test
         Claims claims = mock(Claims.class);
         given(jwtUtil.getClaims(TOKEN)).willReturn(claims);
-        given(claims.get("user_id")).willReturn(USER_ID);
-        given(claims.get("token")).willReturn(TOKEN);
+        given(claims.get("userId", Long.class)).willReturn(USER_ID);
+        given(claims.get("role", String.class)).willReturn("STUDENT");
 
         ersteBelegung = new BelegungResponseDto();
         ersteBelegung.setBelegungId(10L);
@@ -60,10 +72,40 @@ class BelegungControllerTest
         zweiteBelegung.setTeilnote(null);
         zweiteBelegung.setVersuchsnummer(1);
         zweiteBelegung.setModulId(6L);
+        zweiteBelegung.setModulnummer("B12");
         zweiteBelegung.setModulName("Rechnerarchitektur / Betriebssysteme");
         zweiteBelegung.setEcts(6);
     }
 
+    @Test
+    @DisplayName("GET /api/belegung - Sollte alle Belegungen der authentifizierten Studentin mit Status 200 OK zurückgeben")
+    void shouldReturnAllBelegungenForAuthenticatedUser() throws Exception {
+        // Given
+        given(belegungService.getAllBelegungen(USER_ID))
+                .willReturn(List.of(ersteBelegung, zweiteBelegung));
 
+        // When & Then
+        mockMvc.perform(get("/api/belegung")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].belegungId").value(10))
+                .andExpect(jsonPath("$[0].status").value("bestanden"))
+                .andExpect(jsonPath("$[0].teilnote").value(1.7))
+                .andExpect(jsonPath("$[0].versuchsnummer").value(1))
+                .andExpect(jsonPath("$[0].modulId").value(5))
+                .andExpect(jsonPath("$[0].modulnummer").value("B11"))
+                .andExpect(jsonPath("$[0].modulName").value("Programmierung"))
+                .andExpect(jsonPath("$[0].ects").value(5))
+                .andExpect(jsonPath("$[1].belegungId").value(11))
+                .andExpect(jsonPath("$[1].status").value("belegt"))
+                .andExpect(jsonPath("$[1].teilnote").isEmpty())
+                .andExpect(jsonPath("$[1].versuchsnummer").value(1))
+                .andExpect(jsonPath("$[1].modulId").value(6))
+                .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
+                .andExpect(jsonPath("$[1].ects").value(6));
 
+        verify(belegungService).getAllBelegungen(USER_ID);
+        verifyNoMoreInteractions(belegungService);
+    }
 }
