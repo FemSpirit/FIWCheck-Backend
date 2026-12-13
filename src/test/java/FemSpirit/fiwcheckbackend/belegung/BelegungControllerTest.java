@@ -6,6 +6,7 @@ import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -169,6 +170,22 @@ class BelegungControllerTest
 
         // When & Then
         mockMvc.perform(get("/api/belegung"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(belegungService);
+    }
+
+    @Test
+    @DisplayName("GET /api/belegung - Sollte den Zugriff bei ungültigem JWT mit Status 401 Unauthorized ablehnen")
+    void shouldRejectRequestWhenJwtIsInvalid() throws Exception {
+        // Given: Ungültiges Token führt beim Parsen zu einer JwtException
+        String invalidToken = "invalid-token";
+        given(jwtUtil.getClaims(invalidToken))
+                .willThrow(new JwtException("Invalid JWT"));
+
+        // When & Then: Request mit ungültigem Bearer-Token wird abgelehnt
+        mockMvc.perform(get("/api/belegung")
+                .header("Authorization", "Bearer " + invalidToken))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(belegungService);
