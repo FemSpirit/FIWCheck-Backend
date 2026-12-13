@@ -32,6 +32,7 @@ class BelegungControllerTest
     private static final Long USER_ID = 1L;
 
     private BelegungResponseDto ersteBelegung;
+    private BelegungResponseDto zweiteBelegung;
 
     @BeforeEach
     void setUp()
@@ -52,6 +53,17 @@ class BelegungControllerTest
         ersteBelegung.setModulnummer("B11");
         ersteBelegung.setModulName("Programmierung");
         ersteBelegung.setEcts(5);
+
+        zweiteBelegung = new BelegungResponseDto();
+        zweiteBelegung.setBelegungId(11L);
+        zweiteBelegung.setStatus("belegt");
+        zweiteBelegung.setTeilnote(null);
+        zweiteBelegung.setVersuchsnummer(1);
+        zweiteBelegung.setModulId(6L);
+        zweiteBelegung.setModulName("Rechnerarchitektur / Betriebssysteme");
+        zweiteBelegung.setEcts(6);
     }
+
+
 
 }
