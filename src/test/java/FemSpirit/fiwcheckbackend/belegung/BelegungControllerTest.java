@@ -9,6 +9,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -76,120 +77,128 @@ class BelegungControllerTest
         zweiteBelegung.setEcts(6);
     }
 
-    @Test
-    @DisplayName("GET /api/belegung - Sollte alle Belegungen der authentifizierten Studentin mit Status 200 OK zurückgeben")
-    void shouldReturnAllBelegungenForAuthenticatedUser() throws Exception {
-        // Given
-        given(belegungService.getAllBelegungen(USER_ID))
-                .willReturn(List.of(ersteBelegung, zweiteBelegung));
+    @Nested
+    @DisplayName("GET /api/belegung")
+    class GetBelegungenTests
+    {
+        @Test
+        @DisplayName("GET /api/belegung - Sollte alle Belegungen der authentifizierten Studentin mit Status 200 OK zurückgeben")
+        void shouldReturnAllBelegungenForAuthenticatedUser() throws Exception
+        {
+            // Given
+            given(belegungService.getAllBelegungen(USER_ID))
+                    .willReturn(List.of(ersteBelegung, zweiteBelegung));
 
-        // When & Then
-        mockMvc.perform(get("/api/belegung")
-                        .header("Authorization", "Bearer " + TOKEN))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].belegungId").value(10))
-                .andExpect(jsonPath("$[0].status").value("bestanden"))
-                .andExpect(jsonPath("$[0].teilnote").value(1.7))
-                .andExpect(jsonPath("$[0].versuchsnummer").value(1))
-                .andExpect(jsonPath("$[0].modulId").value(5))
-                .andExpect(jsonPath("$[0].modulnummer").value("B11"))
-                .andExpect(jsonPath("$[0].modulName").value("Programmierung"))
-                .andExpect(jsonPath("$[0].ects").value(5))
-                .andExpect(jsonPath("$[1].belegungId").value(11))
-                .andExpect(jsonPath("$[1].status").value("belegt"))
-                .andExpect(jsonPath("$[1].teilnote").isEmpty())
-                .andExpect(jsonPath("$[1].versuchsnummer").value(1))
-                .andExpect(jsonPath("$[1].modulId").value(6))
-                .andExpect(jsonPath("$[1].modulnummer").value("B12"))
-                .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
-                .andExpect(jsonPath("$[1].ects").value(6));
+            // When & Then
+            mockMvc.perform(get("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(2))
+                    .andExpect(jsonPath("$[0].belegungId").value(10))
+                    .andExpect(jsonPath("$[0].status").value("bestanden"))
+                    .andExpect(jsonPath("$[0].teilnote").value(1.7))
+                    .andExpect(jsonPath("$[0].versuchsnummer").value(1))
+                    .andExpect(jsonPath("$[0].modulId").value(5))
+                    .andExpect(jsonPath("$[0].modulnummer").value("B11"))
+                    .andExpect(jsonPath("$[0].modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$[0].ects").value(5))
+                    .andExpect(jsonPath("$[1].belegungId").value(11))
+                    .andExpect(jsonPath("$[1].status").value("belegt"))
+                    .andExpect(jsonPath("$[1].teilnote").isEmpty())
+                    .andExpect(jsonPath("$[1].versuchsnummer").value(1))
+                    .andExpect(jsonPath("$[1].modulId").value(6))
+                    .andExpect(jsonPath("$[1].modulnummer").value("B12"))
+                    .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
+                    .andExpect(jsonPath("$[1].ects").value(6));
 
-        verify(belegungService).getAllBelegungen(USER_ID);
-        verifyNoMoreInteractions(belegungService);
+            verify(belegungService).getAllBelegungen(USER_ID);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung - Sollte ausschließlich Belegungen der authentifizierten Studentin zurückgeben")
+        void shouldReturnOnlyBelegungenOfAuthenticatedUser() throws Exception
+        {
+            // Given: Ein JWT für eine zweite Studentin (userId = 2L) mit eigener Belegung
+            Long andereUserId = 2L;
+            String andererToken = "other-user-token";
+
+            Claims andereClaims = mock(Claims.class);
+            given(jwtUtil.getClaims(andererToken)).willReturn(andereClaims);
+            given(andereClaims.get("userId", Long.class)).willReturn(andereUserId);
+            given(andereClaims.get("role", String.class)).willReturn("STUDENT");
+
+            BelegungResponseDto belegungStudentinB = new BelegungResponseDto();
+            belegungStudentinB.setBelegungId(99L);
+            belegungStudentinB.setStatus("belegt");
+            belegungStudentinB.setTeilnote(null);
+            belegungStudentinB.setVersuchsnummer(1);
+            belegungStudentinB.setModulId(8L);
+            belegungStudentinB.setModulnummer("B33");
+            belegungStudentinB.setModulName("Datenbanksysteme");
+            belegungStudentinB.setEcts(5);
+
+            given(belegungService.getAllBelegungen(andereUserId))
+                    .willReturn(List.of(belegungStudentinB));
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung")
+                            .header("Authorization", "Bearer " + andererToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].belegungId").value(99))
+                    .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"));
+
+            verify(belegungService).getAllBelegungen(andereUserId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung - Sollte eine leere Liste mit Status 200 OK zurückgeben, wenn keine Belegungen vorliegen")
+        void shouldReturnEmptyListWhenUserHasNoBelegungen() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) hat keine Belegungen
+            given(belegungService.getAllBelegungen(USER_ID))
+                    .willReturn(List.of());
+
+            // When & Then: HTTP 200 OK und leere JSON-Liste []
+            mockMvc.perform(get("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("[]"));
+
+            verify(belegungService).getAllBelegungen(USER_ID);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung - Sollte den Zugriff ohne JWT mit Status 401 Unauthorized ablehnen")
+        void shouldRejectRequestWhenJwtIsMissing() throws Exception
+        {
+            // Given: Kein Authorization-Header / kein JWT vorhanden
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung"))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung - Sollte den Zugriff bei ungültigem JWT mit Status 401 Unauthorized ablehnen")
+        void shouldRejectRequestWhenJwtIsInvalid() throws Exception
+        {
+            // Given: Ungültiges Token führt beim Parsen zu einer JwtException
+            String invalidToken = "invalid-token";
+            given(jwtUtil.getClaims(invalidToken))
+                    .willThrow(new JwtException("Invalid JWT"));
+
+            // When & Then: Request mit ungültigem Bearer-Token wird abgelehnt
+            mockMvc.perform(get("/api/belegung")
+                            .header("Authorization", "Bearer " + invalidToken))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
     }
-
-    @Test
-    @DisplayName("GET /api/belegung - Sollte ausschließlich Belegungen der authentifizierten Studentin zurückgeben")
-    void shouldReturnOnlyBelegungenOfAuthenticatedUser() throws Exception {
-        // Given: Ein JWT für eine zweite Studentin (userId = 2L) mit eigener Belegung
-        Long andereUserId = 2L;
-        String andererToken = "other-user-token";
-
-        Claims andereClaims = mock(Claims.class);
-        given(jwtUtil.getClaims(andererToken)).willReturn(andereClaims);
-        given(andereClaims.get("userId", Long.class)).willReturn(andereUserId);
-        given(andereClaims.get("role", String.class)).willReturn("STUDENT");
-
-        BelegungResponseDto belegungStudentinB = new BelegungResponseDto();
-        belegungStudentinB.setBelegungId(99L);
-        belegungStudentinB.setStatus("belegt");
-        belegungStudentinB.setTeilnote(null);
-        belegungStudentinB.setVersuchsnummer(1);
-        belegungStudentinB.setModulId(8L);
-        belegungStudentinB.setModulnummer("B33");
-        belegungStudentinB.setModulName("Datenbanksysteme");
-        belegungStudentinB.setEcts(5);
-
-        given(belegungService.getAllBelegungen(andereUserId))
-                .willReturn(List.of(belegungStudentinB));
-
-        // When & Then
-        mockMvc.perform(get("/api/belegung")
-                        .header("Authorization", "Bearer " + andererToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].belegungId").value(99))
-                .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"));
-
-        verify(belegungService).getAllBelegungen(andereUserId);
-        verifyNoMoreInteractions(belegungService);
-    }
-
-    @Test
-    @DisplayName("GET /api/belegung - Sollte eine leere Liste mit Status 200 OK zurückgeben, wenn keine Belegungen vorliegen")
-    void shouldReturnEmptyListWhenUserHasNoBelegungen() throws Exception {
-        // Given: Authentifizierte Studentin (USER_ID) hat keine Belegungen
-        given(belegungService.getAllBelegungen(USER_ID))
-            .willReturn(List.of());
-
-        // When & Then: HTTP 200 OK und leere JSON-Liste []
-        mockMvc.perform(get("/api/belegung")
-                .header("Authorization", "Bearer " + TOKEN))
-                .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
-
-        verify(belegungService).getAllBelegungen(USER_ID);
-        verifyNoMoreInteractions(belegungService);
-    }
-
-    @Test
-    @DisplayName("GET /api/belegung - Sollte den Zugriff ohne JWT mit Status 401 Unauthorized ablehnen")
-    void shouldRejectRequestWhenJwtIsMissing() throws Exception {
-        // Given: Kein Authorization-Header / kein JWT vorhanden
-
-        // When & Then
-        mockMvc.perform(get("/api/belegung"))
-                .andExpect(status().isUnauthorized());
-
-        verifyNoInteractions(belegungService);
-    }
-
-    @Test
-    @DisplayName("GET /api/belegung - Sollte den Zugriff bei ungültigem JWT mit Status 401 Unauthorized ablehnen")
-    void shouldRejectRequestWhenJwtIsInvalid() throws Exception {
-        // Given: Ungültiges Token führt beim Parsen zu einer JwtException
-        String invalidToken = "invalid-token";
-        given(jwtUtil.getClaims(invalidToken))
-                .willThrow(new JwtException("Invalid JWT"));
-
-        // When & Then: Request mit ungültigem Bearer-Token wird abgelehnt
-        mockMvc.perform(get("/api/belegung")
-                .header("Authorization", "Bearer " + invalidToken))
-                .andExpect(status().isUnauthorized());
-
-        verifyNoInteractions(belegungService);
-    }
-
-
 }
