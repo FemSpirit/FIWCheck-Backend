@@ -81,15 +81,17 @@ public class BelegungController {
    *
    * @param userId der angemeldeten Studentin aus dem JWT
    * @param request Belegungs-ID und zu aktualisierende Daten
+   * @param request die zu aktualisierenden Daten
    * @return HTTP 200 mit den Daten der aktualisierten Belegung
    */
-  @PutMapping
+  @PutMapping("/{belegungId}")
   public ResponseEntity<BelegungResponseDto> updateBelegung(
           @AuthenticationPrincipal Long userId,
+          @PathVariable Long belegungId,
           @RequestBody BelegungRequestDto request) {
 
     BelegungResponseDto response =
-            belegungService.updateBelegung(userId, request);
+            belegungService.updateBelegung(userId, belegungId, request);
 
     return ResponseEntity.ok(response);
   }

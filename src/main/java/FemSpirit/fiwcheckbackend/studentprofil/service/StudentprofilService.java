@@ -39,7 +39,8 @@ public class StudentprofilService {
                 student.getStupo() != null ? student.getStupo().getStupoId() : null,
                 student.getStupo() != null ? student.getStupo().getGueltigAb() : null,
                 student.getStudiumBeginn(),
-                student.getAweVariante()
+                student.getAweVariante(),
+                student.getVollzeit()
         );
     }
 
@@ -67,13 +68,10 @@ public class StudentprofilService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Startsemester kann nach der erstmaligen Speicherung nicht mehr geändert werden");
         }
 
-        // AWE-Variante darf nach erstmaliger Speicherung nicht mehr geändert werden
-        if (student.getAweVariante() != null && !student.getAweVariante().equals(request.aweVariante())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "AWE-Variante kann nach der erstmaligen Speicherung nicht mehr geändert werden");
-        }
         student.setStupo(stupo);
         student.setStudiumBeginn(request.startsemester());
         student.setAweVariante(request.aweVariante());
+        student.setVollzeit(request.vollzeit());
 
         Student gespeicherterStudent = studentRepository.save(student);
         return mapToResponseDTO(gespeicherterStudent);
@@ -86,7 +84,8 @@ public class StudentprofilService {
                 student.getStupo() != null ? student.getStupo().getStupoId() : null,
                 student.getStupo() != null ? student.getStupo().getGueltigAb() : null,
                 student.getStudiumBeginn(),
-                student.getAweVariante()
+                student.getAweVariante(),
+                student.getVollzeit()
         );
     }
 }

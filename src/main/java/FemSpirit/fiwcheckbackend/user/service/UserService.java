@@ -1,6 +1,8 @@
 package FemSpirit.fiwcheckbackend.user.service;
 
 
+import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
+import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import FemSpirit.fiwcheckbackend.user.entity.User;
 import FemSpirit.fiwcheckbackend.user.repository.UserRepository;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
@@ -26,17 +28,20 @@ public class UserService {
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
+    private final StupoRepository  stupoRepository;
 
 
     // Der EntityManager wurde entfernt, da er nicht mehr benötigt wird
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        RoleRepository roleRepository,
-                       StudentRepository studentRepository) {
+                       StudentRepository studentRepository,
+                       StupoRepository stupoRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleRepository = roleRepository;
+        this.stupoRepository = stupoRepository;
 
     }
 
@@ -69,6 +74,17 @@ public class UserService {
                         HttpStatus.INTERNAL_SERVER_ERROR, "Rolle 'student' wurde nicht gefunden."));
     }
 
+    /**
+     * Registriert eine neue Studentin und speichert ihre Zugangsdaten
+     * samt Studieninformationen: StuPo, Startsemester , Studienform
+     *
+     *
+     * @param request Registrierungsdaten einschließlich der Studieninformationen
+     * @return die Antwort mit Benutzer-ID, Username und E-Mail-Adresse
+     * @throws ResponseStatusException wenn die E-Mail-Domain ungültig ist,
+     *         die E-Mail bereits registriert ist oder die ausgewählte StuPO
+     *         nicht existiert
+     */
     @Transactional
     public UserResponseDTO registrieren(UserRequestDTO request) {
 
@@ -83,11 +99,19 @@ public class UserService {
                     HttpStatus.CONFLICT, "Diese E-Mail-Adresse ist bereits registriert.");
         }
 
+        Stupo stupo = stupoRepository.findById(request.stupoId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Die ausgewählte StuPO existiert nicht."
+                ));
+
         Student student = new Student();
         student.setUsername(request.username());
         student.setEmail(email);
         student.setPassword(passwortHashen(request.password()));
         student.setRole(holeStudentRolle());
+        student.setStupo(stupo);
+        student.setStudiumBeginn(request.startsemester());
+        student.setVollzeit(request.vollzeit());
 
         // Dank der JPA JOINED-Vererbung reicht ein einziger save()-Befehl.
         // Hibernate speichert den User in app_user und den Studenten in student automatisch.
@@ -118,7 +142,11 @@ public class UserService {
         );
     }
 
-    // 2. Alle User abrufen
+    /**
+     * Ruft alle Benutzer aus der Datenbank ab.
+     *
+     * @return Liste aller Benutzer
+     */
     public List<UserResponseDTO> getAllUsers() {
         return userRepository.findAll().stream()
                 .map(user -> new UserResponseDTO(
@@ -160,7 +188,17 @@ public class UserService {
             );
         }
     }
-    // name oder passwort akktualisieren
+
+    /**
+     * Aktualisiert den Benutzernamen und/oder das Passwort eines bestehenden Benutzers.
+     *
+     *
+     * @param id ID des Benutzers, dessen Daten aktualisiert werden sollen
+     * @param request neue Benutzerdaten (Benutzername und/oder Passwort)
+     * @return die aktualisierten Benutzerdaten mit Benutzer-ID, Username und E-Mail
+     * @throws ResponseStatusException wenn der Benutzer nicht gefunden wird
+     *         oder keine Berechtigung zur Aktualisierung besitzt
+     */
     @Transactional
     public UserResponseDTO updateUser(Long id, UserUpdateRequestDTO request) {
 
@@ -188,9 +226,13 @@ public class UserService {
         );
     }
 
-
-
-    //User anhand id loeschen
+    /**
+     * Löscht einen bestehenden Benutzer anhand seiner ID.
+     *
+     * @param id ID des Benutzers, der gelöscht werden soll
+     * @throws ResponseStatusException wenn der Benutzer nicht gefunden wird
+     *         oder keine Berechtigung zum Löschen besitzt
+     */
     @Transactional
     public void deleteUser(Long id) {
         checkUserPermission(id);

@@ -1,5 +1,6 @@
 package FemSpirit.fiwcheckbackend.user.controller;
 
+import FemSpirit.fiwcheckbackend.user.entity.Student;
 import FemSpirit.fiwcheckbackend.user.entity.User;
 import FemSpirit.fiwcheckbackend.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
+import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -33,6 +36,7 @@ class UserControllerTest {
     private final MockMvcTester mockMvcTester;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StupoRepository stupoRepository;
 
     // Testdaten für Registrierung
     private static final String USERNAME = "Talaa";
@@ -43,11 +47,20 @@ class UserControllerTest {
     public UserControllerTest(
             MockMvcTester mockMvcTester,
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            StupoRepository stupoRepository) {
 
         this.mockMvcTester = mockMvcTester;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.stupoRepository = stupoRepository;
+    }
+
+    private Stupo erstelleTestStupo() {
+        Stupo stuPo = new Stupo();
+        stuPo.setGueltigAb(2024);
+
+        return stupoRepository.save(stuPo);
     }
 
     // Test 1: Prüft, ob eine Studentin mit gültigen Daten erfolgreich registriert wird
@@ -55,14 +68,18 @@ class UserControllerTest {
     @Test
     void register_WithValidData_ShouldReturnCreated() {
 
+        Stupo stuPo = erstelleTestStupo();
         String request = """
                 {
                     "username": "%s",
                     "email": "%s",
                     "password": "%s",
-                    "role": "student"
+                    "role": "student",
+                    "stupoId": %d,
+                    "startsemester": "WiSe 2024/25",
+                    "vollzeit": true
                 }
-                """.formatted(USERNAME, EMAIL, PASSWORD);
+                """.formatted(USERNAME, EMAIL, PASSWORD, stuPo.getStupoId());
 
         assertThat(mockMvcTester.post().uri("/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -79,20 +96,33 @@ class UserControllerTest {
                 PASSWORD,
                 gespeicherterUser.getPassword()
         )).isTrue();
+
+        // Prüft, ob die Studieninformationen gespeichert wurden.
+        assertThat(gespeicherterUser).isInstanceOf(Student.class);
+
+        Student student = (Student) gespeicherterUser;
+
+        assertThat(student.getStupo().getStupoId()).isEqualTo(stuPo.getStupoId());
+        assertThat(student.getStudiumBeginn()).isEqualTo("WiSe 2024/25");
+        assertThat(student.getVollzeit()).isTrue();
     }
 
     // Test 2: Prüft, ob ein ungueltiges Domain abgelehnt wird.
     @Test
     void register_WithInvalidEmailDomain_ShouldReturnBadRequest() {
 
+        Stupo stuPo = erstelleTestStupo();
         String request = """
                 {
                     "username": "%s",
                     "email": "Talaa@gmail.com",
                     "password": "%s",
-                    "role": "student"
+                    "role": "student",
+                    "stupoId": %d,
+                    "startsemester": "WiSe 2024/25",
+                    "vollzeit": true
                 }
-                """.formatted(USERNAME, PASSWORD);
+                """.formatted(USERNAME, PASSWORD, stuPo.getStupoId());
 
         assertThat(mockMvcTester.post().uri("/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -104,14 +134,18 @@ class UserControllerTest {
     @Test
     void register_WithTooShortPassword_ShouldReturnBadRequest() {
 
+        Stupo stuPo = erstelleTestStupo();
         String request = """
                 {
                     "username": "%s",
                     "email": "%s",
                     "password": "12345",
-                    "role": "student"
+                    "role": "student",
+                    "stupoId": %d,
+                    "startsemester": "WiSe 2024/25",
+                    "vollzeit": true
                 }
-                """.formatted(USERNAME, EMAIL);
+                """.formatted(USERNAME, EMAIL, stuPo.getStupoId());
 
         assertThat(mockMvcTester.post().uri("/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -123,14 +157,18 @@ class UserControllerTest {
     @Test
     void register_WithTooLongName_ShouldReturnBadRequest() {
 
+        Stupo stuPo = erstelleTestStupo();
         String request = """
                 {
                     "username": "DasIstEineZuLangeName",
                     "email": "%s",
                     "password": "%s",
-                    "role": "student"
+                    "role": "student",
+                    "stupoId": %d,
+                    "startsemester": "WiSe 2024/25",
+                    "vollzeit": true
                 }
-                """.formatted(EMAIL, PASSWORD);
+                """.formatted(EMAIL, PASSWORD, stuPo.getStupoId());
 
         assertThat(mockMvcTester.post().uri("/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -142,14 +180,18 @@ class UserControllerTest {
     @Test
     void register_WithExistingEmail_ShouldReturnConflict() {
 
+        Stupo stuPo = erstelleTestStupo();
         String request = """
                 {
                     "username": "%s",
                     "email": "%s",
                     "password": "%s",
-                    "role": "student"
+                    "role": "student",
+                    "stupoId": %d,
+                    "startsemester": "WiSe 2024/25",
+                    "vollzeit": true
                 }
-                """.formatted(USERNAME, EMAIL, PASSWORD);
+                """.formatted(USERNAME, EMAIL, PASSWORD, stuPo.getStupoId());
 
         // Erste Registrierung: sollte erfolgreich sein.
         assertThat(mockMvcTester.post().uri("/user/register")
