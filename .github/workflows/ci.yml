@@ -1,0 +1,33 @@
+# Startet das FIWCheck-Backend bei jedem Push und Pull Request.
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+
+    env:
+      SPRING_PROFILES_ACTIVE: test
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Java 21 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Führt alle Tests aus und erstellt das Backend-Paket.
+      - name: Maven Tests und Build
+        run: ./mvnw -B verify
+
+      # Erstellt das Docker-Image zur Überprüfung.
+      - name: Docker Image bauen
+        run: docker build -t fiwcheck-backend:test .
+
