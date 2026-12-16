@@ -12,6 +12,8 @@ public class BelegungResponseDto {
   private String modulnummer;
   private String modulName;
   private Integer ects;
+  //wird für Durchnittberechnung benötigt
+  private Boolean gesamtnotenrelevant;
 
   public Long getBelegungId() {
     return belegungId;
@@ -75,6 +77,14 @@ public class BelegungResponseDto {
 
   public void setEcts(Integer ects) {
     this.ects = ects;
+  }
+
+  public Boolean getGesamtnotenrelevant() {
+    return gesamtnotenrelevant;
+  }
+
+  public void setGesamtnotenrelevant(Boolean gesamtnotenrelevant) {
+    this.gesamtnotenrelevant = gesamtnotenrelevant;
   }
 
 }

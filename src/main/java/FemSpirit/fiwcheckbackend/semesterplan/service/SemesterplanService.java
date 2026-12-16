@@ -71,6 +71,7 @@ public class SemesterplanService {
             dto.setModulnummer(belegung.getModul().getModulnummer());
             dto.setModulName(belegung.getModul().getModulBezeichnung());
             dto.setEcts(belegung.getModul().getEcts());
+            dto.setGesamtnotenrelevant(belegung.getModul().getGesamtnotenrelevant());
           }
 
           return dto;
@@ -136,6 +137,7 @@ public class SemesterplanService {
           dto.setModulnummer(belegung.getModul().getModulnummer());
           dto.setModulName(belegung.getModul().getModulBezeichnung());
           dto.setEcts(belegung.getModul().getEcts());
+          dto.setGesamtnotenrelevant(belegung.getModul().getGesamtnotenrelevant());
         }
 
         return dto;
