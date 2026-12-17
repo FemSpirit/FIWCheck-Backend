@@ -206,6 +206,7 @@ public class BelegungService {
     response.setModulnummer(modul.getModulnummer());
     response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
+    response.setGesamtnotenrelevant(modul.getGesamtnotenrelevant());
 
     return response;
   }
@@ -347,6 +348,7 @@ public class BelegungService {
     response.setModulnummer(modul.getModulnummer());
     response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
+    response.setGesamtnotenrelevant(modul.getGesamtnotenrelevant());
 
     return response;
   }
@@ -593,6 +595,7 @@ public class BelegungService {
     response.setModulnummer(modul.getModulnummer());
     response.setModulName(modul.getModulBezeichnung());
     response.setEcts(modul.getEcts());
+    response.setGesamtnotenrelevant(modul.getGesamtnotenrelevant());
 
     return response;
   }
