@@ -36,7 +36,7 @@ public class AuthenticationService {
 
         // Deaktivierte Konten dürfen sich nicht anmelden (gleiche Meldung)
         if (!user.isEnabled()) {
-            throw new RuntimeException("E-Mail oder Passwort ist falsch.");
+            throw new RuntimeException("Das Konto wurde deaktiviert.");
         }
 
         // JWT erstellen
