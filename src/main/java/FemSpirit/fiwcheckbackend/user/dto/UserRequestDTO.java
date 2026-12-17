@@ -2,7 +2,6 @@ package FemSpirit.fiwcheckbackend.user.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record UserRequestDTO(
@@ -19,20 +18,17 @@ public record UserRequestDTO(
         @Size(min = 8, message = "Das Passwort muss mindestens 8 Zeichen haben.")
         String password,
 
-        // wird benötigt falls wir Dozent Registrierungsendpunkt schreiben
-        // Aktuell wird die Rolle automatisch im UserService auf "student" gesetzt.
+        // Die Rolle entscheidet im UserService, ob ein Student oder ein Dozent angelegt wird
         @NotBlank(message = "Die Rolle darf nicht leer sein.")
         String role,
 
-        @NotNull(message = "Bitte wähle eine StuPO aus.")
-                Long stupoId,
+        // Die folgenden drei Angaben sind nur bei der Rolle student Pflicht
+        // Die Prüfung erfolgt im UserService
+        Long stupoId,
 
-        @NotBlank(message = "Bitte gib dein Startsemester an.")
         String startsemester,
 
-        @NotNull(message = "Bitte wähle eine Studienform aus.")
         Boolean vollzeit
-
 
 ) {
 }
