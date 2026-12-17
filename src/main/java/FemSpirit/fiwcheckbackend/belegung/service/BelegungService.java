@@ -298,6 +298,22 @@ public class BelegungService {
     // Note abhängig vom Status überprüfen
     validateTeilnote(request.getStatus(), request.getTeilnote());
 
+    // Doppelte Belegungen auch bei Statusänderungen verhindern
+    if (!"nicht_bestanden".equals(request.getStatus())
+      && belegungRepository
+      .existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNotAndBelegungIdNot(
+        userId,
+        belegung.getModul().getModulId(),
+        "nicht_bestanden",
+        belegungId
+      )) {
+
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Dieses Modul wurde bereits vorgemerkt, belegt oder bestanden und darf nicht erneut belegt werden."
+      );
+    }
+
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
