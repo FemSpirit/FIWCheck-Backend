@@ -34,6 +34,11 @@ public class AuthenticationService {
             throw new RuntimeException("E-Mail oder Passwort ist falsch.");
         }
 
+        // Deaktivierte Konten dürfen sich nicht anmelden (gleiche Meldung)
+        if (!user.isEnabled()) {
+            throw new RuntimeException("E-Mail oder Passwort ist falsch.");
+        }
+
         // JWT erstellen
         String token = jwtUtil.generateToken(user);
 
