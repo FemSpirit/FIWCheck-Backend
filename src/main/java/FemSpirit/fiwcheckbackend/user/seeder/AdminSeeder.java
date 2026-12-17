@@ -8,11 +8,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
 @Order(2)
+@Profile("!test")
 public class AdminSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminSeeder.class);
@@ -20,10 +22,10 @@ public class AdminSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
 
-    @Value("${admin.email}")
+    @Value("${admin.email:}")
     private String adminEmail;
 
-    @Value("${admin.password-hash}")
+    @Value("${admin.password-hash:}")
     private String adminPasswordHash;
 
     public AdminSeeder(UserRepository userRepository, RoleRepository roleRepository) {
