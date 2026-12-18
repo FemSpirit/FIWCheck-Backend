@@ -19,12 +19,15 @@ public class User {
     @Column(length = 50, nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    @Column
     private String password;
 
     @ManyToOne
     @JoinColumn(name = "role_id")
     private Role role;
+
+    @Column(nullable = false, columnDefinition = "boolean default true") //Neu
+    private boolean enabled = true;
 
     public User() {
     }
@@ -68,4 +71,9 @@ public class User {
     public void setRole(Role role) {
         this.role = role;
     }
+
+    // NEU
+    public boolean isEnabled() {return enabled;}
+
+    public void setEnabled(boolean enabled) {this.enabled = enabled;}
 }
