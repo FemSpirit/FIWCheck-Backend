@@ -31,6 +31,15 @@ import java.util.Set;
 @Service
 public class BelegungService {
 
+  // Erlaubte Belegungsstatus
+  private static final Set<String> ERLAUBTE_STATUS = Set.of(
+    "offen",
+    "vorgemerkt",
+    "belegt",
+    "bestanden",
+    "nicht_bestanden"
+  );
+
   private final BelegungRepository belegungRepository;
   private final SemesterplanRepository semesterplanRepository;
   private final ModulRepository modulRepository;
@@ -124,7 +133,7 @@ public class BelegungService {
    *
    * Ein Modul darf von einer Studentin erneut belegt werden,
    * wenn alle bisherigen Belegungen dieses Moduls den Status
-   * "durchgefallen" haben.
+   * "nicht_bestanden" haben.
    *
    * @param userId ID der angemeldeten Studentin
    * @param request Daten der zu erstellenden Belegung
@@ -145,7 +154,7 @@ public class BelegungService {
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND, "Semesterplan nicht gefunden"));
 
-    // Eigentümer ueberpruefen
+    // Eigentümer überprüfen
     if (!userId.equals(semesterplan.getStudent().getUserId())) {
       throw new ResponseStatusException(
         HttpStatus.FORBIDDEN,
@@ -158,17 +167,17 @@ public class BelegungService {
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND, "Modul nicht gefunden"));
 
-    // Prüfen, ob das Modul bereits belegt wurde.
+    // Prüfen, ob das Modul bereits vorgemerkt oder belegt wurde.
     // Eine erneute Belegung ist nur erlaubt, wenn alle bisherigen
-    // Belegungen den Status "durchgefallen" haben.
+    // Belegungen den Status "nicht_bestanden" haben.
     if (belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
       userId,
       request.getModulId(),
-      "durchgefallen")) {
+      "nicht_bestanden")) {
 
       throw new ResponseStatusException(
         HttpStatus.CONFLICT,
-        "Dieses Modul wurde bereits belegt und darf nicht erneut belegt werden."
+        "Dieses Modul wurde bereits vorgemerkt, belegt oder bestanden und darf nicht erneut belegt werden."
       );
     }
     // Neue Belegung erstellen
@@ -186,9 +195,17 @@ public class BelegungService {
     // Ect Voraussetzungen überprüfen
     validateEctsVoraussetzungen(userId, belegung);
 
+    // Ohne angegebenen Status wird das Modul vorgemerkt.
+    String status = request.getStatus() == null
+      ? "vorgemerkt"
+      : request.getStatus();
 
-    belegung.setStatus("belegt");
-    belegung.setTeilnote(null);
+    // Status und Note überprüfen
+    validateStatus(status);
+    validateTeilnote(status, request.getTeilnote());
+
+    belegung.setStatus(status);
+    belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
 
     // Neue Belegung in der Datenbank speichern
@@ -251,15 +268,7 @@ public class BelegungService {
                     "Eigene Belegung nicht gefunden"));
 
     // Status überprüfen
-    if (request.getStatus() == null
-      || (!"belegt".equalsIgnoreCase(request.getStatus())
-      && !"bestanden".equalsIgnoreCase(request.getStatus())
-      && !"durchgefallen".equalsIgnoreCase(request.getStatus()))) {
-
-      throw new ResponseStatusException(
-        HttpStatus.BAD_REQUEST,
-        "Ungültiger Belegungsstatus");
-    }
+    validateStatus(request.getStatus());
 
     // Versuchsnummer überprüfen
     if (request.getVersuchsnummer() == null
@@ -286,49 +295,28 @@ public class BelegungService {
               "Semesterplanzuordnung darf nicht verändert werden");
     }
 
-    // Note überprüfen
-    BigDecimal note = request.getTeilnote();
+    // Note abhängig vom Status überprüfen
+    validateTeilnote(request.getStatus(), request.getTeilnote());
 
-    if (note != null &&
-            (note.compareTo(new BigDecimal("1.0")) < 0
-                    || note.compareTo(new BigDecimal("4.0")) > 0
-                    || note.stripTrailingZeros().scale() > 1)) {
+    // Doppelte Belegungen auch bei Statusänderungen verhindern
+    if (!"nicht_bestanden".equals(request.getStatus())
+      && belegungRepository
+      .existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNotAndBelegungIdNot(
+        userId,
+        belegung.getModul().getModulId(),
+        "nicht_bestanden",
+        belegungId
+      )) {
 
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültige Note");
-    }
-    // Bei "belegt" darf keine Note vorhanden sein
-    if ("belegt".equalsIgnoreCase(request.getStatus())
-      && note != null) {
-      throw new ResponseStatusException(
-        HttpStatus.BAD_REQUEST,
-        "Bei einer offenen Belegung darf keine Note eingetragen werden."
-      );
-    }
-
-    // Bei "durchgefallen" darf keine Note vorhanden sein
-    if ("durchgefallen".equalsIgnoreCase(request.getStatus())
-      && note != null) {
-      throw new ResponseStatusException(
-        HttpStatus.BAD_REQUEST,
-        "Bei einer durchgefallenen Belegung darf keine Note eingetragen werden."
-      );
-    }
-
-    // Bei "bestanden" muss eine Note vorhanden sein
-    if ("bestanden".equalsIgnoreCase(request.getStatus())
-      && note == null) {
-      throw new ResponseStatusException(
-        HttpStatus.BAD_REQUEST,
-        "Bei einer bestandenen Belegung muss eine Note eingetragen werden."
+        HttpStatus.CONFLICT,
+        "Dieses Modul wurde bereits vorgemerkt, belegt oder bestanden und darf nicht erneut belegt werden."
       );
     }
 
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
-
 
     // Änderungen in der Datenbank speichern
     Belegung gespeicherteBelegung =
@@ -351,6 +339,63 @@ public class BelegungService {
     response.setGesamtnotenrelevant(modul.getGesamtnotenrelevant());
 
     return response;
+  }
+
+  /**
+   * Überprüft den übermittelten Belegungsstatus.
+   */
+  private void validateStatus(String status) {
+
+    if (status == null || !ERLAUBTE_STATUS.contains(status)) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Ungültiger Belegungsstatus. Erlaubt sind: "
+          + "offen, vorgemerkt, belegt, bestanden, nicht_bestanden."
+      );
+    }
+
+    // Offene Module besitzen keine gespeicherte Belegung.
+    if ("offen".equals(status)) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Offene Module besitzen keine Belegung. "
+          + "Zum Entfernen einer Belegung muss DELETE verwendet werden."
+      );
+    }
+  }
+
+  /**
+   * Überprüft die Teilnote abhängig vom Belegungsstatus.
+   */
+  private void validateTeilnote(String status, BigDecimal note) {
+
+    // Gültigen Notenbereich überprüfen
+    if (note != null &&
+      (note.compareTo(new BigDecimal("1.0")) < 0
+        || note.compareTo(new BigDecimal("4.0")) > 0
+        || note.stripTrailingZeros().scale() > 1)) {
+
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Ungültige Note"
+      );
+    }
+
+    // Nur bestandene Belegungen dürfen eine Note besitzen.
+    if (!"bestanden".equals(status) && note != null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Eine Teilnote darf nur bei bestandenen Belegungen eingetragen werden."
+      );
+    }
+
+    // Bestandene Belegungen benötigen eine Note.
+    if ("bestanden".equals(status) && note == null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Bei einer bestandenen Belegung muss eine Note eingetragen werden."
+      );
+    }
   }
 
   /**
