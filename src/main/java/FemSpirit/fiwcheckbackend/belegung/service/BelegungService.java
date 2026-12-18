@@ -20,14 +20,15 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Service zur Verwaltung der Modulbelegungen einer Studentin.
+ * Service zur Verwaltung der Belegungen einer Studentin.
  *
  * Übernimmt das Erstellen, Abrufen, Aktualisieren und Löschen
  * von Belegungen sowie die Prüfung der zugehörigen Geschäftsregeln.
  *
  * Dazu gehören die Überprüfung von Modulangeboten,
- * Modulvoraussetzungen und den erforderlichen ECTS.
- */
+ * Modulvoraussetzungen und den erforderlichen ECTS, zusätzlichen StuPO-Vorgaben
+ *  * sowie die Validierung von Belegungsstatus und Teilnoten.
+ *  */
 @Service
 public class BelegungService {
 
@@ -131,6 +132,9 @@ public class BelegungService {
    * das Modulangebotssemester, die Modulvoraussetzungen und die
    * erforderlichen ECTS, bevor die Belegung gespeichert wird.
    *
+   * Validiert außerdem den Belegungsstatus und die Teilnote.
+   * Ohne angegebenen Status wird das Modul vorgemerkt.
+   *
    * Ein Modul darf von einer Studentin erneut belegt werden,
    * wenn alle bisherigen Belegungen dieses Moduls den Status
    * "nicht_bestanden" haben.
@@ -192,7 +196,7 @@ public class BelegungService {
     // Modulvoraussetzungen überprüfen
     validateModulvoraussetzungen(userId, belegung);
 
-    // Ect Voraussetzungen überprüfen
+    // ECTS-Voraussetzungen und zusätzliche StuPO-Vorgaben überprüfen
     validateEctsVoraussetzungen(userId, belegung);
 
     // Ohne angegebenen Status wird das Modul vorgemerkt.
@@ -456,15 +460,43 @@ public class BelegungService {
 
   /**
    * Prüft die ECTS-Voraussetzungen für Fachpraktikum, Bachelorarbeit
-   * und Bachelorseminar.
+   * und Bachelorseminar und zusätzliche StuPO Vorgaben für die StuPO 2024
+   *
+   * B43: Mindestens 60 bestandene ECTS.
+   * B66: Mindestens 151 bestandene ECTS und alle erforderlichen
+   * Module der ersten drei Studienplansemester bestanden.
+   * B65: Mindestens 177 bestandene ECTS und bestandene Bachelorarbeit.
    *
    * Es zählen nur bestandene Module. Jedes Modul wird nur einmal
-   * berücksichtigt, auch wenn mehrere Belegungen dafür existieren.
+   * in der ECTS-Summe berücksichtigt.
+   *
+   * Andere StuPO-Versionen werden derzeit nicht unterstützt.
+   * Ausnahmezulassungen werden nicht berücksichtigt.
    *
    * @param userId ID der angemeldeten Studentin
    * @param belegung zu prüfende Belegung
    */
   private void validateEctsVoraussetzungen(Long userId, Belegung belegung) {
+
+    // StuPO der Studentin ermitteln.
+    var stupo = belegung.getSemesterplan().getStudent().getStupo();
+
+    // Prüfen, ob der Studentin eine gültige StuPO zugeordnet ist.
+    if (stupo == null || stupo.getGueltigAb() == null) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Der Studentin ist keine gültige StuPO zugeordnet."
+      );
+    }
+
+    // Derzeit werden nur die Voraussetzungen der StuPO 2024 unterstützt.
+    if (stupo.getGueltigAb() != 2024) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Die StuPO " + stupo.getGueltigAb()
+          + " wird derzeit noch nicht unterstützt."
+      );
+    }
 
     String modulnummer = belegung.getModul().getModulnummer();
 
@@ -527,6 +559,34 @@ public class BelegungService {
         "Die Bachelorarbeit setzt mindestens 151 bestandene ECTS voraus. "
           + "Erreicht: " + erreichteEcts
       );
+    }
+
+    // B66: Alle erforderlichen Module der ersten drei
+    // Studienplansemester müssen bestanden sein.
+    if ("B66".equals(modulnummer)) {
+      List<Modul> erforderlicheModule =
+        modulRepository.findAllByStupo_StupoIdAndEmpfohlenesSemesterBetween(
+          stupo.getStupoId(), 1, 3
+        );
+
+      if (erforderlicheModule.isEmpty()) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Für die StuPO wurden keine Module der ersten drei Fachsemester gefunden."
+        );
+      }
+
+      boolean alleModuleBestanden = erforderlicheModule.stream()
+        .allMatch(modul ->
+          bestandeneModulIds.contains(modul.getModulId()));
+
+      if (!alleModuleBestanden) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Für die Bachelorarbeit müssen alle erforderlichen "
+            + "Module der ersten drei Fachsemester bestanden sein."
+        );
+      }
     }
 
     // B65: Bachelorseminar benötigt mindestens 177 ECTS

@@ -7,6 +7,8 @@ import FemSpirit.fiwcheckbackend.modul.repository.ModulRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import FemSpirit.fiwcheckbackend.modul.dto.ModulVoraussetzungResponseDTO;
+import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
 
 import java.util.List;
 import java.util.Map;
@@ -27,10 +29,12 @@ public class ModulService
     );
 
     private final ModulRepository modulRepository;
+    private final ModulVoraussetzungRepository modulVoraussetzungRepository;
 
-    public ModulService(ModulRepository modulRepository)
+    public ModulService(ModulRepository modulRepository, ModulVoraussetzungRepository modulVoraussetzungRepository)
     {
         this.modulRepository = modulRepository;
+        this.modulVoraussetzungRepository = modulVoraussetzungRepository;
     }
 
     /**
@@ -102,6 +106,27 @@ public class ModulService
                 : null;
     }
 
+  /**
+   * Ruft alle notwendigen und empfohlenen Voraussetzungen
+   * eines Moduls aus der Datenbank ab.
+   *
+   * @param modul das Modul, dessen Voraussetzungen abgerufen werden
+   * @return Liste der Modulvoraussetzungen als Response DTOs
+   */
+  private List<ModulVoraussetzungResponseDTO> resolveVoraussetzungen(Modul modul)
+  {
+    return modulVoraussetzungRepository
+      .findAllByModulModulId(modul.getModulId())
+      .stream()
+      .map(voraussetzung -> new ModulVoraussetzungResponseDTO(
+        voraussetzung.getVoraussetzung().getModulId(),
+        voraussetzung.getVoraussetzung().getModulnummer(),
+        voraussetzung.getVoraussetzung().getModulBezeichnung(),
+        voraussetzung.getVoraussetzungstyp()
+      ))
+      .toList();
+  }
+
     /**
      * Wandelt eine {@link Modul}-Entity in ein {@link ModulUebersichtResponseDTO} um.
      *
@@ -117,7 +142,8 @@ public class ModulService
                 modul.getEcts(),
                 modul.getEmpfohlenesSemester(),
                 resolveFachgruppeBezeichnung(modul),
-                resolveRasterGroesse(modul.getModulnummer())
+                resolveRasterGroesse(modul.getModulnummer()),
+                resolveVoraussetzungen(modul)
         );
     }
 
@@ -157,7 +183,8 @@ public class ModulService
                 modul.getGesamtnotenrelevant(),
                 gueltigAb,
                 resolveFachgruppeBezeichnung(modul),
-                modulgruppeBezeichnung
+                modulgruppeBezeichnung,
+                resolveVoraussetzungen(modul)
         );
     }
 }

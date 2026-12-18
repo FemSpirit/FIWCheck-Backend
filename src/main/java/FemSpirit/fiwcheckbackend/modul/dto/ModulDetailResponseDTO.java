@@ -1,4 +1,5 @@
 package FemSpirit.fiwcheckbackend.modul.dto;
+import java.util.List;
 
 public record ModulDetailResponseDTO(
         String modulnummer,
@@ -15,6 +16,7 @@ public record ModulDetailResponseDTO(
         Boolean gesamtnotenrelevant,
         Integer gueltigAb,
         String fachgruppeBezeichnung,  // Für Legende & Farbcodierung im Frontend (Modulübersicht > Alle Module)
-        String modulgruppeBezeichnung
+        String modulgruppeBezeichnung,
+        List<ModulVoraussetzungResponseDTO> voraussetzungen
 ) {
 }
