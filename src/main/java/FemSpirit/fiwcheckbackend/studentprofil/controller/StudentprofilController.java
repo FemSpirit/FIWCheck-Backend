@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/studentprofil")
+@RequestMapping("/api/studentprofil")
 @CrossOrigin(origins="http://localhost:4200")
 
 public class StudentprofilController {
