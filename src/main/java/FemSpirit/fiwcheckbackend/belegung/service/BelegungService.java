@@ -12,24 +12,28 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
+
 import FemSpirit.fiwcheckbackend.modul.entity.ModulVoraussetzung;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
 import FemSpirit.fiwcheckbackend.stupo.rules.Stupo2024Regeln;
+
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 
 /**
  * Service zur Verwaltung der Belegungen einer Studentin.
- *
+ * <p>
  * Übernimmt das Erstellen, Abrufen, Aktualisieren und Löschen
  * von Belegungen sowie die Prüfung der zugehörigen Geschäftsregeln.
- *
+ * <p>
  * Dazu gehören die Überprüfung von Modulangeboten,
  * Modulvoraussetzungen und den erforderlichen ECTS, zusätzlichen StuPO-Vorgaben
- *  * sowie die Validierung von Belegungsstatus und Teilnoten.
- *  */
+ * * sowie die Validierung von Belegungsstatus und Teilnoten.
+ *
+ */
 @Service
 public class BelegungService {
 
@@ -70,77 +74,76 @@ public class BelegungService {
     // Angemeldete Studentin überprüfen
     if (userId == null) {
       throw new ResponseStatusException(
-              HttpStatus.UNAUTHORIZED,
-              "Studentin ist nicht angemeldet");
+        HttpStatus.UNAUTHORIZED,
+        "Studentin ist nicht angemeldet");
     }
 
     // Alle eigenen Belegungen aus der Datenbank abrufen
     List<Belegung> belegungen =
-            belegungRepository.findAllBySemesterplanStudentUserId(userId);
+      belegungRepository.findAllBySemesterplanStudentUserId(userId);
 
     // Belegungen in Response DTOs umwandeln
     return belegungen.stream()
-            .map(this::mapToResponseDto)
-            .toList();
+      .map(this::mapToResponseDto)
+      .toList();
   }
 
   /**
    * Ruft eine einzelne Belegung anhand ihrer ID ab.
-   *
+   * <p>
    * Dabei wird überprüft, ob die Belegung der angemeldeten
    * Studentin gehört.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId     ID der angemeldeten Studentin
    * @param belegungId ID der abzurufenden Belegung
    * @return die gefundene Belegung
    */
   @Transactional(readOnly = true)
   public BelegungResponseDto getBelegung(
-          Long userId, Long belegungId) {
+    Long userId, Long belegungId) {
 
     // Angemeldete Studentin überprüfen
     if (userId == null) {
       throw new ResponseStatusException(
-              HttpStatus.UNAUTHORIZED,
-              "Studentin ist nicht angemeldet");
+        HttpStatus.UNAUTHORIZED,
+        "Studentin ist nicht angemeldet");
     }
 
     // Belegungs-ID überprüfen
     if (belegungId == null || belegungId <= 0) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültige Belegungs-ID");
+        HttpStatus.BAD_REQUEST,
+        "Ungültige Belegungs-ID");
     }
 
     // Belegung anhand der ID suchen
     Belegung belegung = belegungRepository
-            .findByBelegungIdAndSemesterplanStudentUserId(
-                    belegungId, userId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Eigene Belegung nicht gefunden"));
+      .findByBelegungIdAndSemesterplanStudentUserId(
+        belegungId, userId)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Eigene Belegung nicht gefunden"));
 
     // Belegung in Response DTO umwandeln
     return mapToResponseDto(belegung);
   }
 
 
-
   /**
    * Erstellt eine neue Belegung.
-   *
+   * <p>
    * Überprüft die Eigentümerschaft des Semesterplans sowie
    * das Modulangebotssemester, die Modulvoraussetzungen und die
    * erforderlichen ECTS, bevor die Belegung gespeichert wird.
-   *
+   * <p>
    * Validiert außerdem den Belegungsstatus und die Teilnote.
    * Ohne angegebenen Status wird das Modul vorgemerkt.
-   *
+   * <p>
    * Ein Modul darf von einer Studentin erneut belegt werden,
    * wenn alle bisherigen Belegungen dieses Moduls den Status
    * "nicht_bestanden" haben.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId  ID der angemeldeten Studentin
    * @param request Daten der zu erstellenden Belegung
    * @return die erstellte Belegung
    */
@@ -235,69 +238,69 @@ public class BelegungService {
 
   /**
    * Aktualisiert eine bestehende Belegung.
-   *
+   * <p>
    * Überprüft die Eigentümerschaft sowie die übermittelten
    * Belegungsdaten. Die Modul- und Semesterplanzuordnung
    * können nicht verändert werden.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId     ID der angemeldeten Studentin
    * @param belegungId ID der zu aktualisierenden Belegung
-   * @param request Daten der zu aktualisierenden Belegung
+   * @param request    Daten der zu aktualisierenden Belegung
    * @return die aktualisierte Belegung
    */
   @Transactional
   public BelegungResponseDto updateBelegung(
-          Long userId, Long belegungId, BelegungRequestDto request) {
+    Long userId, Long belegungId, BelegungRequestDto request) {
 
     // Angemeldete Studentin überprüfen
     if (userId == null) {
       throw new ResponseStatusException(
-              HttpStatus.UNAUTHORIZED,
-              "Studentin ist nicht angemeldet");
+        HttpStatus.UNAUTHORIZED,
+        "Studentin ist nicht angemeldet");
     }
 
     // Belegungs-ID überprüfen
     if (belegungId == null
-            || belegungId <= 0) {
+      || belegungId <= 0) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültige Belegungs-ID");
+        HttpStatus.BAD_REQUEST,
+        "Ungültige Belegungs-ID");
     }
 
     // Eigene Belegung suchen
     Belegung belegung = belegungRepository
-            .findByBelegungIdAndSemesterplanStudentUserId(
-                    belegungId, userId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Eigene Belegung nicht gefunden"));
+      .findByBelegungIdAndSemesterplanStudentUserId(
+        belegungId, userId)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Eigene Belegung nicht gefunden"));
 
     // Status überprüfen
     validateStatus(request.getStatus());
 
     // Versuchsnummer überprüfen
     if (request.getVersuchsnummer() == null
-            || request.getVersuchsnummer() < 1) {
+      || request.getVersuchsnummer() < 1) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Ungültige Versuchsnummer");
+        HttpStatus.BAD_REQUEST,
+        "Ungültige Versuchsnummer");
     }
 
     // Bestehende Modul- und Semesterzuordnung überprüfen
     if (request.getModulId() != null
-            && !request.getModulId().equals(
-            belegung.getModul().getModulId())) {
+      && !request.getModulId().equals(
+      belegung.getModul().getModulId())) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Modulzuordnung darf nicht verändert werden");
+        HttpStatus.BAD_REQUEST,
+        "Modulzuordnung darf nicht verändert werden");
     }
 
     if (request.getSemesterplanId() != null
-            && !request.getSemesterplanId().equals(
-            belegung.getSemesterplan().getSemesterplanId())) {
+      && !request.getSemesterplanId().equals(
+      belegung.getSemesterplan().getSemesterplanId())) {
       throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST,
-              "Semesterplanzuordnung darf nicht verändert werden");
+        HttpStatus.BAD_REQUEST,
+        "Semesterplanzuordnung darf nicht verändert werden");
     }
 
     // Note abhängig vom Status überprüfen
@@ -349,7 +352,7 @@ public class BelegungService {
 
     // Änderungen in der Datenbank speichern
     Belegung gespeicherteBelegung =
-            belegungRepository.save(belegung);
+      belegungRepository.save(belegung);
 
     Modul modul = gespeicherteBelegung.getModul();
 
@@ -429,16 +432,16 @@ public class BelegungService {
 
   /**
    * Überprüft die notwendigen Modulvoraussetzungen einer Belegung.
-   *
+   * <p>
    * Empfehlungen (EV) werden nicht als Pflichtvoraussetzungen
    * behandelt. Notwendige Voraussetzungen (NV) müssen in einem
    * früheren Semester bestanden worden sein.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId   ID der angemeldeten Studentin
    * @param belegung zu überprüfende Belegung
    */
   private void validateModulvoraussetzungen(
-          Long userId, Belegung belegung) {
+    Long userId, Belegung belegung) {
 
     List<Belegung> alleBelegungen =
       belegungRepository.findAllBySemesterplanStudentUserId(userId);
@@ -450,20 +453,20 @@ public class BelegungService {
    * Überprüft notwendige Modulvoraussetzungen anhand
    * einer übergebenen Liste von Belegungen.
    *
-   * @param belegung zu überprüfende Belegung
+   * @param belegung       zu überprüfende Belegung
    * @param alleBelegungen zu berücksichtigende Belegungen
    */
   private void validateModulvoraussetzungen(
     Belegung belegung, List<Belegung> alleBelegungen) {
 
     List<ModulVoraussetzung> voraussetzungen =
-            modulVorausetzungRepository.findAllByModulModulId(
-                    belegung.getModul().getModulId());
+      modulVorausetzungRepository.findAllByModulModulId(
+        belegung.getModul().getModulId());
 
     for (ModulVoraussetzung voraussetzung : voraussetzungen) {
 
       Modul vorausgesetztesModul =
-              voraussetzung.getVoraussetzung();
+        voraussetzung.getVoraussetzung();
 
       String typ = voraussetzung.getVoraussetzungstyp();
 
@@ -491,29 +494,188 @@ public class BelegungService {
 
       if (!erfuellt) {
         throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Modulvoraussetzung nicht erfüllt: "
-                        + vorausgesetztesModul.getModulBezeichnung());
+          HttpStatus.CONFLICT,
+          "Modulvoraussetzung nicht erfüllt: "
+            + vorausgesetztesModul.getModulBezeichnung());
       }
     }
+  }
+
+  private Set<Long> ermittleFehlendeModulvoraussetzungen(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
+    Set<Long> fehlendeModulIds = new HashSet<>();
+
+    List<ModulVoraussetzung> voraussetzungen =
+      modulVorausetzungRepository.findAllByModulModulId(
+        belegung.getModul().getModulId());
+
+    for (ModulVoraussetzung voraussetzung : voraussetzungen) {
+
+      String typ = voraussetzung.getVoraussetzungstyp();
+
+      if ("EV".equalsIgnoreCase(typ)) {
+        continue;
+      }
+
+      if (!"NV".equalsIgnoreCase(typ)) {
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Unbekannter Modulvoraussetzungstyp: " + typ);
+      }
+
+      Long modulId = voraussetzung.getVoraussetzung().getModulId();
+
+      boolean erfuellt = alleBelegungen.stream()
+        .filter(b -> modulId.equals(b.getModul().getModulId()))
+        .filter(b -> b.getSemesterplan().getSemester()
+          < belegung.getSemesterplan().getSemester())
+        .anyMatch(b ->
+          "bestanden".equalsIgnoreCase(b.getStatus()));
+
+      if (!erfuellt) {
+        fehlendeModulIds.add(modulId);
+      }
+    }
+
+    return fehlendeModulIds;
+  }
+
+  private int ermittleErforderlicheEcts(Belegung belegung) {
+
+    return switch (belegung.getModul().getModulnummer()) {
+
+      case Stupo2024Regeln.FACHPRAKTIKUM_MODULNUMMER -> Stupo2024Regeln.FACHPRAKTIKUM_MIN_ECTS;
+
+      case Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER -> Stupo2024Regeln.BACHELORARBEIT_MIN_ECTS;
+
+      case Stupo2024Regeln.BACHELORSEMINAR_MODULNUMMER -> Stupo2024Regeln.BACHELORSEMINAR_MIN_ECTS;
+
+      default -> 0;
+    };
+  }
+
+  private int ermittleErreichteEcts(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
+    Set<Long> bestandeneModulIds = new HashSet<>();
+
+    int erreichteEcts = 0;
+
+    for (Belegung vorhandeneBelegung : alleBelegungen) {
+
+      // Die zu überprüfende Belegung nicht mitzählen.
+      if (belegung.getBelegungId() != null
+        && belegung.getBelegungId().equals(
+        vorhandeneBelegung.getBelegungId())) {
+        continue;
+      }
+
+      // Nur bestandene Module berücksichtigen.
+      if (!"bestanden".equalsIgnoreCase(
+        vorhandeneBelegung.getStatus())) {
+        continue;
+      }
+
+      Modul modul = vorhandeneBelegung.getModul();
+
+      // Jedes Modul nur einmal berücksichtigen.
+      if (bestandeneModulIds.add(modul.getModulId())) {
+        erreichteEcts += modul.getEcts();
+      }
+    }
+
+    return erreichteEcts;
+  }
+
+  private int ermittleFehlendeEcts(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
+    int erforderlicheEcts = ermittleErforderlicheEcts(belegung);
+
+    int erreichteEcts =
+      ermittleErreichteEcts(belegung, alleBelegungen);
+
+    return Math.max(0, erforderlicheEcts - erreichteEcts);
+  }
+
+  private Set<Long> ermittleFehlendeBachelorarbeitModule(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
+    // Diese Voraussetzung gilt nur für die Bachelorarbeit.
+    if (!Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(
+      belegung.getModul().getModulnummer())) {
+      return Set.of();
+    }
+
+    var stupo = belegung.getSemesterplan().getStudent().getStupo();
+
+    List<Modul> erforderlicheModule =
+      modulRepository.findAllByStupo_StupoIdAndEmpfohlenesSemesterBetween(
+        stupo.getStupoId(),
+        Stupo2024Regeln.BACHELORARBEIT_VON_SEMESTER,
+        Stupo2024Regeln.BACHELORARBEIT_BIS_SEMESTER
+      );
+
+    if (erforderlicheModule.isEmpty()) {
+      throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Für die StuPO wurden keine Module der erforderlichen Fachsemester gefunden."
+      );
+    }
+
+    Set<Long> fehlendeModulIds = new HashSet<>();
+
+    for (Modul modul : erforderlicheModule) {
+
+      boolean bestanden = alleBelegungen.stream()
+        .filter(b -> modul.getModulId().equals(
+          b.getModul().getModulId()))
+        .filter(b -> belegung.getBelegungId() == null
+          || !belegung.getBelegungId().equals(b.getBelegungId()))
+        .anyMatch(b ->
+          "bestanden".equalsIgnoreCase(b.getStatus()));
+
+      if (!bestanden) {
+        fehlendeModulIds.add(modul.getModulId());
+      }
+    }
+
+    return fehlendeModulIds;
+  }
+
+  private boolean fehltBachelorarbeit(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
+    // Diese Voraussetzung gilt nur für das Bachelorseminar.
+    if (!Stupo2024Regeln.BACHELORSEMINAR_MODULNUMMER.equals(
+      belegung.getModul().getModulnummer())) {
+      return false;
+    }
+
+    return alleBelegungen.stream()
+      .filter(b -> Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(
+        b.getModul().getModulnummer()))
+      .noneMatch(b ->
+        "bestanden".equalsIgnoreCase(b.getStatus()));
   }
 
   /**
    * Prüft die ECTS-Voraussetzungen für Fachpraktikum, Bachelorarbeit
    * und Bachelorseminar und zusätzliche StuPO Vorgaben für die StuPO 2024
-   *
+   * <p>
    * B43: Mindestens 60 bestandene ECTS.
    * B66: Mindestens 151 bestandene ECTS und alle erforderlichen
    * Module der ersten drei Studienplansemester bestanden.
    * B65: Mindestens 177 bestandene ECTS und bestandene Bachelorarbeit.
-   *
+   * <p>
    * Es zählen nur bestandene Module. Jedes Modul wird nur einmal
    * in der ECTS-Summe berücksichtigt.
-   *
+   * <p>
    * Andere StuPO-Versionen werden derzeit nicht unterstützt.
    * Ausnahmezulassungen werden nicht berücksichtigt.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId   ID der angemeldeten Studentin
    * @param belegung zu prüfende Belegung
    */
   private void validateEctsVoraussetzungen(Long userId, Belegung belegung) {
@@ -528,7 +690,7 @@ public class BelegungService {
    * Überprüft ECTS-Voraussetzungen und zusätzliche StuPO-Vorgaben
    * anhand einer übergebenen Liste von Belegungen.
    *
-   * @param belegung zu überprüfende Belegung
+   * @param belegung       zu überprüfende Belegung
    * @param alleBelegungen zu berücksichtigende Belegungen
    */
   private void validateEctsVoraussetzungen(
@@ -683,7 +845,7 @@ public class BelegungService {
    * den Verlust eines bestandenen Status notwendige
    * Voraussetzungen anderer Belegungen verletzt werden.
    *
-   * @param alleBelegungen bisherige Belegungen
+   * @param alleBelegungen         bisherige Belegungen
    * @param verbleibendeBelegungen Belegungen nach der geplanten Änderung
    */
   private void validateAbhaengigeBelegungen(
@@ -692,35 +854,125 @@ public class BelegungService {
 
     for (Belegung belegung : verbleibendeBelegungen) {
 
-      // Prüfen, ob die Voraussetzungen bisher erfüllt waren.
-      try {
-        validateModulvoraussetzungen(belegung, alleBelegungen);
-        validateEctsVoraussetzungen(belegung, alleBelegungen);
-      } catch (ResponseStatusException exception) {
-        if (exception.getStatusCode().value() != 409) {
-          throw exception;
-        }
-        continue;
-      }
+      String modulInfo =
+        belegung.getModul().getModulnummer()
+          + " - "
+          + belegung.getModul().getModulBezeichnung();
 
-      // Voraussetzungen nach der geplanten Änderung überprüfen.
-      try {
-        validateModulvoraussetzungen(belegung, verbleibendeBelegungen);
-        validateEctsVoraussetzungen(belegung, verbleibendeBelegungen);
-      } catch (ResponseStatusException exception) {
-        if (exception.getStatusCode().value() != 409) {
-          throw exception;
-        }
+      // Notwendige Modulvoraussetzungen vergleichen.
+      Set<Long> fehlendeNvVorher =
+        ermittleFehlendeModulvoraussetzungen(
+          belegung, alleBelegungen);
+
+      Set<Long> fehlendeNvNachher =
+        ermittleFehlendeModulvoraussetzungen(
+          belegung, verbleibendeBelegungen);
+
+      // Nur neu fehlende Voraussetzungen berücksichtigen.
+      fehlendeNvNachher.removeAll(fehlendeNvVorher);
+
+      if (!fehlendeNvNachher.isEmpty()) {
+
+        String fehlendeModule = String.join(", ",
+          modulRepository.findAllById(fehlendeNvNachher)
+            .stream()
+            .map(modul -> modul.getModulnummer()
+              + " - "
+              + modul.getModulBezeichnung())
+            .toList()
+        );
 
         throw new ResponseStatusException(
           HttpStatus.CONFLICT,
           "Die Änderung ist nicht möglich. "
-            + "Voraussetzungen für "
-            + belegung.getModul().getModulnummer()
-            + " - "
-            + belegung.getModul().getModulBezeichnung()
-            + " wären nicht mehr erfüllt: "
-            + exception.getReason());
+            + "Betroffenes Modul: " + modulInfo
+            + " | Notwendige Voraussetzung nicht erfüllt: "
+            + fehlendeModule
+        );
+      }
+
+      // Zusätzliche StuPO-Regeln nur für die StuPO 2024 prüfen.
+      var stupo = belegung.getSemesterplan().getStudent().getStupo();
+
+      if (stupo == null
+        || stupo.getGueltigAb() == null
+        || stupo.getGueltigAb() != Stupo2024Regeln.STUPO_JAHR) {
+
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Die StuPO der Studentin wird derzeit nicht unterstützt."
+        );
+      }
+
+      // Fehlende ECTS vor und nach der Änderung vergleichen.
+      int fehlendeEctsVorher =
+        ermittleFehlendeEcts(belegung, alleBelegungen);
+
+      int fehlendeEctsNachher =
+        ermittleFehlendeEcts(belegung, verbleibendeBelegungen);
+
+      if (fehlendeEctsNachher > fehlendeEctsVorher) {
+
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Die Änderung ist nicht möglich. "
+            + "Betroffenes Modul: " + modulInfo
+            + " | Erforderliche ECTS: "
+            + ermittleErforderlicheEcts(belegung)
+            + " | Erreichte ECTS: "
+            + ermittleErreichteEcts(belegung, verbleibendeBelegungen)
+            + " | Fehlende ECTS: "
+            + fehlendeEctsNachher
+        );
+      }
+      // Erforderliche Module für die Bachelorarbeit überprüfen.
+      Set<Long> fehlendeModuleVorher =
+        ermittleFehlendeBachelorarbeitModule(
+          belegung, alleBelegungen);
+
+      Set<Long> fehlendeModuleNachher =
+        new HashSet<>(ermittleFehlendeBachelorarbeitModule(
+          belegung, verbleibendeBelegungen));
+
+      // Nur neu fehlende Module berücksichtigen.
+      fehlendeModuleNachher.removeAll(fehlendeModuleVorher);
+
+      if (!fehlendeModuleNachher.isEmpty()) {
+
+        String fehlendeModule = String.join(", ",
+          modulRepository.findAllById(fehlendeModuleNachher)
+            .stream()
+            .map(modul -> modul.getModulnummer()
+              + " - "
+              + modul.getModulBezeichnung())
+            .toList()
+        );
+
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Die Änderung ist nicht möglich. "
+            + "Betroffenes Modul: " + modulInfo
+            + " | Fehlende Module der ersten drei Studienplansemester: "
+            + fehlendeModule
+        );
+      }
+      // Bestandene Bachelorarbeit für das Bachelorseminar überprüfen.
+      boolean bachelorarbeitFehltVorher =
+        fehltBachelorarbeit(belegung, alleBelegungen);
+
+      boolean bachelorarbeitFehltNachher =
+        fehltBachelorarbeit(belegung, verbleibendeBelegungen);
+
+      if (!bachelorarbeitFehltVorher
+        && bachelorarbeitFehltNachher) {
+
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Die Änderung ist nicht möglich. "
+            + "Betroffenes Modul: " + modulInfo
+            + " | Notwendige Voraussetzung nicht erfüllt: "
+            + "B66 - Bachelorarbeit"
+        );
       }
     }
   }
@@ -730,7 +982,7 @@ public class BelegungService {
    * ohne notwendige Voraussetzungen verbleibender
    * Belegungen zu verletzen.
    *
-   * @param userId ID der angemeldeten Studentin
+   * @param userId         ID der angemeldeten Studentin
    * @param semesterplanId ID des zu löschenden Semesterplans
    */
   public void validateSemesterplanLoeschung(
@@ -767,7 +1019,7 @@ public class BelegungService {
   /**
    * Überprüft, ob das Modul im Angebotssemester des
    * zugehörigen Semesterplans angeboten wird.
-   *
+   * <p>
    * Ungerade Fachsemester entsprechen dem Wintersemester,
    * gerade Fachsemester dem Sommersemester.
    *
@@ -805,15 +1057,15 @@ public class BelegungService {
 
   /**
    * Löscht eine Belegung anhand ihrer ID.
-   *
+   * <p>
    * Es können ausschließlich Belegungen der angemeldeten
    * Studentin gelöscht werden.
-   *
+   * <p>
    * Durch das Löschen dürfen keine notwendigen Voraussetzungen
-   *  anderer Belegungen verletzt werden.
+   * anderer Belegungen verletzt werden.
    *
    * @param belegungId ID der zu löschenden Belegung
-   * @param userId ID der angemeldeten Studentin
+   * @param userId     ID der angemeldeten Studentin
    */
   @Transactional
   public void deleteBelegung(Long userId, Long belegungId) {
