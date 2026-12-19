@@ -9,7 +9,8 @@ public record ModulUebersichtResponseDTO(
         Integer empfohlenesSemester,
         String fachgruppeBezeichnung,
         Double rasterGroesse,
-        List<ModulVoraussetzungResponseDTO> voraussetzungen
+        List<ModulVoraussetzungResponseDTO> voraussetzungen,
+        StupoVoraussetzungResponseDTO stupoVoraussetzungen
 )
 {
 }

@@ -17,6 +17,7 @@ public record ModulDetailResponseDTO(
         Integer gueltigAb,
         String fachgruppeBezeichnung,  // Für Legende & Farbcodierung im Frontend (Modulübersicht > Alle Module)
         String modulgruppeBezeichnung,
-        List<ModulVoraussetzungResponseDTO> voraussetzungen
+        List<ModulVoraussetzungResponseDTO> voraussetzungen,
+        StupoVoraussetzungResponseDTO stupoVoraussetzungen
 ) {
 }
