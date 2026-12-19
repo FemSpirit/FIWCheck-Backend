@@ -325,6 +325,24 @@ public class BelegungService {
       "bestanden".equalsIgnoreCase(belegung.getStatus())
         && !"bestanden".equalsIgnoreCase(request.getStatus());
 
+    if (bestandenerStatusEntfaellt) {
+
+      // Alle bisherigen Belegungen der Studentin abrufen.
+      List<Belegung> alleBelegungen =
+        belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+      // Den Verlust des bestandenen Moduls simulieren.
+      List<Belegung> verbleibendeBelegungen = alleBelegungen.stream()
+        .filter(b -> !belegungId.equals(b.getBelegungId()))
+        .toList();
+
+      // Abhängige Belegungen vor dem Speichern überprüfen.
+      validateAbhaengigeBelegungen(
+        alleBelegungen,
+        verbleibendeBelegungen
+      );
+    }
+
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
@@ -661,6 +679,92 @@ public class BelegungService {
   }
 
   /**
+   * Überprüft, ob durch das Entfernen von Belegungen oder
+   * den Verlust eines bestandenen Status notwendige
+   * Voraussetzungen anderer Belegungen verletzt werden.
+   *
+   * @param alleBelegungen bisherige Belegungen
+   * @param verbleibendeBelegungen Belegungen nach der geplanten Änderung
+   */
+  private void validateAbhaengigeBelegungen(
+    List<Belegung> alleBelegungen,
+    List<Belegung> verbleibendeBelegungen) {
+
+    for (Belegung belegung : verbleibendeBelegungen) {
+
+      // Prüfen, ob die Voraussetzungen bisher erfüllt waren.
+      try {
+        validateModulvoraussetzungen(belegung, alleBelegungen);
+        validateEctsVoraussetzungen(belegung, alleBelegungen);
+      } catch (ResponseStatusException exception) {
+        if (exception.getStatusCode().value() != 409) {
+          throw exception;
+        }
+        continue;
+      }
+
+      // Voraussetzungen nach der geplanten Änderung überprüfen.
+      try {
+        validateModulvoraussetzungen(belegung, verbleibendeBelegungen);
+        validateEctsVoraussetzungen(belegung, verbleibendeBelegungen);
+      } catch (ResponseStatusException exception) {
+        if (exception.getStatusCode().value() != 409) {
+          throw exception;
+        }
+
+        throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "Die Änderung ist nicht möglich. "
+            + "Voraussetzungen für "
+            + belegung.getModul().getModulnummer()
+            + " - "
+            + belegung.getModul().getModulBezeichnung()
+            + " wären nicht mehr erfüllt: "
+            + exception.getReason());
+      }
+    }
+  }
+
+  /**
+   * Überprüft, ob ein Semesterplan gelöscht werden darf,
+   * ohne notwendige Voraussetzungen verbleibender
+   * Belegungen zu verletzen.
+   *
+   * @param userId ID der angemeldeten Studentin
+   * @param semesterplanId ID des zu löschenden Semesterplans
+   */
+  public void validateSemesterplanLoeschung(
+    Long userId, Long semesterplanId) {
+
+    // Alle bisherigen Belegungen der Studentin abrufen.
+    List<Belegung> alleBelegungen =
+      belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+    // Prüfen, ob bestandene Belegungen gelöscht werden.
+    boolean bestandeneBelegungenEntfallen = alleBelegungen.stream()
+      .filter(b -> semesterplanId.equals(
+        b.getSemesterplan().getSemesterplanId()))
+      .anyMatch(b ->
+        "bestanden".equalsIgnoreCase(b.getStatus()));
+
+    if (!bestandeneBelegungenEntfallen) {
+      return;
+    }
+
+    // Löschung aller Belegungen des Semesterplans simulieren.
+    List<Belegung> verbleibendeBelegungen = alleBelegungen.stream()
+      .filter(b -> !semesterplanId.equals(
+        b.getSemesterplan().getSemesterplanId()))
+      .toList();
+
+    // Abhängige Belegungen überprüfen.
+    validateAbhaengigeBelegungen(
+      alleBelegungen,
+      verbleibendeBelegungen
+    );
+  }
+
+  /**
    * Überprüft, ob das Modul im Angebotssemester des
    * zugehörigen Semesterplans angeboten wird.
    *
@@ -705,12 +809,16 @@ public class BelegungService {
    * Es können ausschließlich Belegungen der angemeldeten
    * Studentin gelöscht werden.
    *
+   * Durch das Löschen dürfen keine notwendigen Voraussetzungen
+   *  anderer Belegungen verletzt werden.
+   *
    * @param belegungId ID der zu löschenden Belegung
    * @param userId ID der angemeldeten Studentin
    */
+  @Transactional
   public void deleteBelegung(Long userId, Long belegungId) {
 
-    // Angemeldeten Studenten ueberprfen
+    // Angemeldeten Studenten überprüfen
     if (userId == null) {
       throw new ResponseStatusException(
         HttpStatus.UNAUTHORIZED,
@@ -724,7 +832,26 @@ public class BelegungService {
       .orElseThrow(() -> new ResponseStatusException(
         HttpStatus.NOT_FOUND, "Belegung nicht gefunden"));
 
-    //Belegung aus der Datenbank loeschen
+    // Abhängige Belegungen überprüfen, wenn ein
+    // bestandenes Modul gelöscht werden soll.
+    if ("bestanden".equalsIgnoreCase(belegung.getStatus())) {
+
+      List<Belegung> alleBelegungen =
+        belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+      // Geplante Löschung simulieren.
+      List<Belegung> verbleibendeBelegungen = alleBelegungen.stream()
+        .filter(b -> !belegungId.equals(b.getBelegungId()))
+        .toList();
+
+      // Abhängige Belegungen vor dem Löschen überprüfen.
+      validateAbhaengigeBelegungen(
+        alleBelegungen,
+        verbleibendeBelegungen
+      );
+    }
+
+    //Belegung aus der Datenbank löschen
     belegungRepository.delete(belegung);
   }
 
