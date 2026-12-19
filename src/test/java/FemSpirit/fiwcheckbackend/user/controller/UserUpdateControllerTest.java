@@ -54,7 +54,7 @@ public class UserUpdateControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /user/{id} Aktualisiert Name und Passwort E-Mail bleibt unverändert")
+    @DisplayName("PUT /api/user/{id} Aktualisiert Name und Passwort E-Mail bleibt unverändert")
     void shouldUpdateUsernameAndPassword() throws Exception {
             // ARRANGE
             Long userId = 1L;
@@ -72,7 +72,7 @@ public class UserUpdateControllerTest {
                 """;
 
             // ACT & ASSERT
-            mockMvc.perform(put("/user/{id}", userId)
+            mockMvc.perform(put("/api/user/{id}", userId)
                             .header("Authorization", "Bearer " + TOKEN)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(requestBody))
@@ -85,7 +85,7 @@ public class UserUpdateControllerTest {
         }
 
     @Test
-    @DisplayName("PUT /user/{id} - sollte Status 400 zurückgeben, wenn Eingabedaten ungültig sind")
+    @DisplayName("PUT /api/user/{id} - sollte Status 400 zurückgeben, wenn Eingabedaten ungültig sind")
     void shouldReturn400WhenRequestIsInvalid() throws Exception {
         // ARRANGE
         Long userId = 1L;
@@ -97,7 +97,7 @@ public class UserUpdateControllerTest {
                 """;
 
         // ACT & ASSERT
-        mockMvc.perform(put("/user/{id}", userId)
+        mockMvc.perform(put("/api/user/{id}", userId)
                         .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidBody))
@@ -105,7 +105,7 @@ public class UserUpdateControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /user/{id} - sollte Status 404 zurückgeben, wenn Benutzer nicht existiert")
+    @DisplayName("PUT /api/user/{id} - sollte Status 404 zurückgeben, wenn Benutzer nicht existiert")
     void shouldReturn404WhenUserNotFound() throws Exception {
         // ARRANGE
         Long nonExistingId = 99L;
@@ -120,7 +120,7 @@ public class UserUpdateControllerTest {
                 """;
 
         // ACT & ASSERT
-        mockMvc.perform(put("/user/{id}", nonExistingId)
+        mockMvc.perform(put("/api/user/{id}", nonExistingId)
                         .header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))

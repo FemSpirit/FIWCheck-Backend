@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * WebMvc-Test für den UserController (DELETE /user/{id}).
+ * WebMvc-Test für den UserController (DELETE /api/user/{id}).
  */
 @WebMvcTest(UserController.class)
 @Import(SecurityConfiguration.class)
@@ -49,14 +49,14 @@ class UserDeleteControllerTest {
     }
 
     @Test
-    @DisplayName("DELETE /user/{id} - sollte Status 204 No Content zurückgeben, wenn Benutzer erfolgreich gelöscht wurde")
+    @DisplayName("DELETE /api/user/{id} - sollte Status 204 No Content zurückgeben, wenn Benutzer erfolgreich gelöscht wurde")
     void shouldDeleteUserWhenUserExists() throws Exception {
         // ARRANGE
         Long userId = 1L;
         willDoNothing().given(userService).deleteUser(userId);
 
         // ACT & ASSERT
-        mockMvc.perform(delete("/user/{id}", userId)
+        mockMvc.perform(delete("/api/user/{id}", userId)
                 .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isNoContent());
 
@@ -64,7 +64,7 @@ class UserDeleteControllerTest {
     }
 
     @Test
-    @DisplayName("DELETE /user/{id} - sollte Status 404 Not Found zurückgeben, wenn Benutzer nicht existiert")
+    @DisplayName("DELETE /api/user/{id} - sollte Status 404 Not Found zurückgeben, wenn Benutzer nicht existiert")
     void shouldReturn404WhenUserNotFound() throws Exception {
         // ARRANGE
         Long nonExistingId = 99L;
@@ -72,7 +72,7 @@ class UserDeleteControllerTest {
                 .given(userService).deleteUser(nonExistingId);
 
         // ACT & ASSERT
-        mockMvc.perform(delete("/user/{id}", nonExistingId)
+        mockMvc.perform(delete("/api/user/{id}", nonExistingId)
                         .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isNotFound());
 

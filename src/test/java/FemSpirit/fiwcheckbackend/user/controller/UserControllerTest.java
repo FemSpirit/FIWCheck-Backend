@@ -81,7 +81,7 @@ class UserControllerTest {
                 }
                 """.formatted(USERNAME, EMAIL, PASSWORD, stuPo.getStupoId());
 
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.CREATED)
@@ -124,7 +124,7 @@ class UserControllerTest {
                 }
                 """.formatted(USERNAME, PASSWORD, stuPo.getStupoId());
 
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -147,7 +147,7 @@ class UserControllerTest {
                 }
                 """.formatted(USERNAME, EMAIL, stuPo.getStupoId());
 
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -170,7 +170,7 @@ class UserControllerTest {
                 }
                 """.formatted(EMAIL, PASSWORD, stuPo.getStupoId());
 
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -194,13 +194,13 @@ class UserControllerTest {
                 """.formatted(USERNAME, EMAIL, PASSWORD, stuPo.getStupoId());
 
         // Erste Registrierung: sollte erfolgreich sein.
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.CREATED);
 
         // Zweite Registrierung mit derselben E-Mail: sollte abgelehnt werden.
-        assertThat(mockMvcTester.post().uri("/user/register")
+        assertThat(mockMvcTester.post().uri("/api/user/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request))
                 .hasStatus(HttpStatus.CONFLICT);

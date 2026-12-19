@@ -41,12 +41,12 @@ public class StudentprofilControllerTest {
 
 
     /*
-     * Testet {@code GET /studentprofil} mit gültigem JWT-Token im
+     * Testet {@code GET /api/studentprofil} mit gültigem JWT-Token im
      * {@code Authorization}-Header und erwartet HTTP {@code 200 OK} sowie alle
      * erwarteten Profil und Studiendaten im JSON-Body
      */
     @Test
-    @DisplayName("GET/studentprofil/ 200 OK")
+    @DisplayName("GET /api/studentprofil/ 200 OK")
     void getStudentprofil() throws Exception {
         String token = "token";
         String email = "<EMAIL>";
@@ -60,45 +60,45 @@ public class StudentprofilControllerTest {
         when(studentprofilService.getStudentprofil(email)).thenReturn(res);
 
 
-        mockMvc.perform(get("/studentprofil")
+        mockMvc.perform(get("/api/studentprofil")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
 
     /*
-     * Testet {@code GET /studentprofil} ohne Header
+     * Testet {@code GET /api/studentprofil} ohne Header
      * und stellt sicher, dass nicht authentifizierte Anfragen mit {@code 401 Unauthorized}
      * abgelehnt werden
      */
     @Test
-    @DisplayName("GET/studentprofil/401 Unauthorized")
+    @DisplayName("GET /api/studentprofil/401 Unauthorized")
     void getStudentprofilWithoutToken() throws Exception {
-        mockMvc.perform(get("/studentprofil"))
+        mockMvc.perform(get("/api/studentprofil"))
                 .andExpect(status().isUnauthorized());
     }
 
     /*
-     * Testet {@code GET /studentprofil} mit einem ungültigen
+     * Testet {@code GET /api/studentprofil} mit einem ungültigen
      * JWT-Token, prüft ob der Controller mit {@code 401 Unauthorized} antwortet
      */
     @Test
-    @DisplayName("GET/studentprofil/401 Unauthorized")
+    @DisplayName("GET /api/studentprofil/401 Unauthorized")
     void getStudentprofilInvalidToken() throws Exception {
         String token = "invalid.token";
         when(jwtUtil.validateToken(token)).thenReturn(false);
 
-        mockMvc.perform(get("/studentprofil")
+        mockMvc.perform(get("/api/studentprofil")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
     /*
-     * Testet {@code PUT /studentprofil/studieninformationen} beim erstmaligen
+     * Testet {@code PUT /api/studentprofil/studieninformationen} beim erstmaligen
      * speichern gültiger Studiendaten ({@code stupoId}, {@code startsemester}, {@code aweVariante})
      * mit gültigem JWT und erwartet HTTP {@code 200 OK}und die gespeicherten Werte im JSON-Body.
      */
     @Test
-    @DisplayName("PUT/studentprofil/studieninformationen/200 OK")
+    @DisplayName("PUT /api/studentprofil/studieninformationen/200 OK")
     void updateInfos() throws Exception {
         String token = "token";
         String email = "<EMAIL>";
@@ -119,7 +119,7 @@ public class StudentprofilControllerTest {
                     "vollzeit": false
                 }
                 """;
-        mockMvc.perform(put("/studentprofil/studieninformationen")
+        mockMvc.perform(put("/api/studentprofil/studieninformationen")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(reqBody))
@@ -131,12 +131,12 @@ public class StudentprofilControllerTest {
     }
 
     /*
-     * Testet {@code PUT /studentprofil/studieninformationen} mit leere
+     * Testet {@code PUT /api/studentprofil/studieninformationen} mit leere
      * Pflichtfelder und prüft, ob die Bean-Validation ({@code @Valid})
      * mit HTTP {@code 400 Bad Request} greift
      */
     @Test
-    @DisplayName("PUT/studentprofil/studieninformationen/400")
+    @DisplayName("PUT /api/studentprofil/studieninformationen/400")
     void updateInfosInvalid() throws Exception {
         String token = "token";
         String invalidBody = """
@@ -147,7 +147,7 @@ public class StudentprofilControllerTest {
                 }
                 """;
 
-        mockMvc.perform(put("/studentprofil/studieninformationen")
+        mockMvc.perform(put("/api/studentprofil/studieninformationen")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                 .content(invalidBody))
@@ -155,12 +155,12 @@ public class StudentprofilControllerTest {
     }
 
     /*
-     * Testet {@code PUT /studentprofil/studieninformationen} wenn,
+     * Testet {@code PUT /api/studentprofil/studieninformationen} wenn,
      * {@code stupo} {@code startsemester} bereits gespeichert wurden da sie nicht
      * erneut geändert werden dürfen (erwartet HTTP {@code 400 Bad Request})
      */
     @Test
-    @DisplayName("PUT /studentprofil/studieninformationen/400")
+    @DisplayName("PUT /api/studentprofil/studieninformationen/400")
     void updateInfosIsThere() throws Exception {
         String token = "token";
         String email = "<EMAIL>";
@@ -179,7 +179,7 @@ public class StudentprofilControllerTest {
                     "aweVariante": 1
                 }
                 """;
-        mockMvc.perform(put("/studentprofil/studieninformationen")
+        mockMvc.perform(put("/api/studentprofil/studieninformationen")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(reqBody))
