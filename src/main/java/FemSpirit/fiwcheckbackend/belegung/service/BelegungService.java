@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import FemSpirit.fiwcheckbackend.modul.entity.ModulVoraussetzung;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
+import FemSpirit.fiwcheckbackend.stupo.rules.Stupo2024Regeln;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
@@ -490,7 +491,7 @@ public class BelegungService {
     }
 
     // Derzeit werden nur die Voraussetzungen der StuPO 2024 unterstützt.
-    if (stupo.getGueltigAb() != 2024) {
+    if (stupo.getGueltigAb() != Stupo2024Regeln.STUPO_JAHR) {
       throw new ResponseStatusException(
         HttpStatus.CONFLICT,
         "Die StuPO " + stupo.getGueltigAb()
@@ -501,9 +502,9 @@ public class BelegungService {
     String modulnummer = belegung.getModul().getModulnummer();
 
     // Nur für diese drei Module gelten die ECTS-Grenzen.
-    if (!modulnummer.equals("B43")
-      && !modulnummer.equals("B66")
-      && !modulnummer.equals("B65")) {
+    if (!Stupo2024Regeln.FACHPRAKTIKUM_MODULNUMMER.equals(modulnummer)
+      && !Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(modulnummer)
+      && !Stupo2024Regeln.BACHELORSEMINAR_MODULNUMMER.equals(modulnummer)) {
       return;
     }
 
@@ -533,7 +534,8 @@ public class BelegungService {
       Modul modul = vorhandeneBelegung.getModul();
 
       // Bachelorarbeit wurde bereits bestanden.
-      if ("B66".equals(modul.getModulnummer())) {
+      if (Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(
+        modul.getModulnummer())) {
         bachelorarbeitBestanden = true;
       }
 
@@ -543,36 +545,44 @@ public class BelegungService {
       }
     }
 
-    // B43: Fachpraktikum benötigt mindestens 60 ECTS.
-    if ("B43".equals(modulnummer) && erreichteEcts < 60) {
+    // ECTS-Voraussetzung für das Fachpraktikum prüfen.
+    if (Stupo2024Regeln.FACHPRAKTIKUM_MODULNUMMER.equals(modulnummer)
+      && erreichteEcts < Stupo2024Regeln.FACHPRAKTIKUM_MIN_ECTS) {
       throw new ResponseStatusException(
         HttpStatus.CONFLICT,
-        "Das Fachpraktikum setzt mindestens 60 bestandene ECTS voraus. "
+        "Das Fachpraktikum setzt mindestens "
+          + Stupo2024Regeln.FACHPRAKTIKUM_MIN_ECTS
+          + " bestandene ECTS voraus. "
           + "Erreicht: " + erreichteEcts
       );
     }
 
-    // B66: Bachelorarbeit benötigt mindestens 151 ECTS.
-    if ("B66".equals(modulnummer) && erreichteEcts < 151) {
+    // ECTS-Voraussetzung für die Bachelorarbeit prüfen.
+    if (Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(modulnummer)
+      && erreichteEcts < Stupo2024Regeln.BACHELORARBEIT_MIN_ECTS) {
       throw new ResponseStatusException(
         HttpStatus.CONFLICT,
-        "Die Bachelorarbeit setzt mindestens 151 bestandene ECTS voraus. "
+        "Die Bachelorarbeit setzt mindestens "
+          + Stupo2024Regeln.BACHELORARBEIT_MIN_ECTS
+          + " bestandene ECTS voraus. "
           + "Erreicht: " + erreichteEcts
       );
     }
 
-    // B66: Alle erforderlichen Module der ersten drei
+    // Alle erforderlichen Module der vorgegebenen
     // Studienplansemester müssen bestanden sein.
-    if ("B66".equals(modulnummer)) {
+    if (Stupo2024Regeln.BACHELORARBEIT_MODULNUMMER.equals(modulnummer)) {
       List<Modul> erforderlicheModule =
         modulRepository.findAllByStupo_StupoIdAndEmpfohlenesSemesterBetween(
-          stupo.getStupoId(), 1, 3
+          stupo.getStupoId(),
+          Stupo2024Regeln.BACHELORARBEIT_VON_SEMESTER,
+          Stupo2024Regeln.BACHELORARBEIT_BIS_SEMESTER
         );
 
       if (erforderlicheModule.isEmpty()) {
         throw new ResponseStatusException(
           HttpStatus.CONFLICT,
-          "Für die StuPO wurden keine Module der ersten drei Fachsemester gefunden."
+          "Für die StuPO wurden keine Module der erforderlichen Fachsemester gefunden."
         );
       }
 
@@ -584,19 +594,25 @@ public class BelegungService {
         throw new ResponseStatusException(
           HttpStatus.CONFLICT,
           "Für die Bachelorarbeit müssen alle erforderlichen "
-            + "Module der ersten drei Fachsemester bestanden sein."
+            + "Module der Fachsemester "
+            + Stupo2024Regeln.BACHELORARBEIT_VON_SEMESTER
+            + " bis "
+            + Stupo2024Regeln.BACHELORARBEIT_BIS_SEMESTER
+            + " bestanden sein."
         );
       }
     }
 
-    // B65: Bachelorseminar benötigt mindestens 177 ECTS
-    // und eine bestandene Bachelorarbeit.
-    if ("B65".equals(modulnummer)) {
+    // ECTS-Voraussetzung und bestandene Bachelorarbeit
+    // für das Bachelorseminar prüfen.
+    if (Stupo2024Regeln.BACHELORSEMINAR_MODULNUMMER.equals(modulnummer)) {
 
-      if (erreichteEcts < 177) {
+      if (erreichteEcts < Stupo2024Regeln.BACHELORSEMINAR_MIN_ECTS) {
         throw new ResponseStatusException(
           HttpStatus.CONFLICT,
-          "Das Bachelorseminar setzt mindestens 177 bestandene ECTS voraus. "
+          "Das Bachelorseminar setzt mindestens "
+            + Stupo2024Regeln.BACHELORSEMINAR_MIN_ECTS
+            + " bestandene ECTS voraus. "
             + "Erreicht: " + erreichteEcts
         );
       }
