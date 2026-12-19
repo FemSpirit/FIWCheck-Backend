@@ -88,6 +88,9 @@ public class SecurityConfiguration {
                         // Belegung: Nur Studenten
                         .requestMatchers("/api/belegung", "/api/belegung/**").hasRole("STUDENT")
 
+                        // Kohortenübersicht: Nur Lehrende
+                        .requestMatchers(HttpMethod.GET, "/api/kohorte").hasRole("LECTURER")
+
                         // Alle übrigen Endpunkte benoetigen eine Anmeldung
                         .anyRequest().authenticated()
                 )
