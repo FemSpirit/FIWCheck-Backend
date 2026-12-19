@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
     @ManyToOne
     @JoinColumn(name = "role_id")
     private Role role;
@@ -68,4 +71,8 @@ public class User {
     public void setRole(Role role) {
         this.role = role;
     }
+
+    public boolean isActive() {return active;}
+
+    public void setActive(boolean active) {this.active = active;}
 }
