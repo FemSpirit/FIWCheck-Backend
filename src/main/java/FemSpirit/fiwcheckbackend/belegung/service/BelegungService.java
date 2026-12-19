@@ -319,6 +319,12 @@ public class BelegungService {
       );
     }
 
+    // Prüfen, ob ein bisher bestandenes Modul
+    // seinen bestandenen Status verliert.
+    boolean bestandenerStatusEntfaellt =
+      "bestanden".equalsIgnoreCase(belegung.getStatus())
+        && !"bestanden".equalsIgnoreCase(request.getStatus());
+
     belegung.setStatus(request.getStatus());
     belegung.setTeilnote(request.getTeilnote());
     belegung.setVersuchsnummer(request.getVersuchsnummer());
@@ -416,6 +422,22 @@ public class BelegungService {
   private void validateModulvoraussetzungen(
           Long userId, Belegung belegung) {
 
+    List<Belegung> alleBelegungen =
+      belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+    validateModulvoraussetzungen(belegung, alleBelegungen);
+  }
+
+  /**
+   * Überprüft notwendige Modulvoraussetzungen anhand
+   * einer übergebenen Liste von Belegungen.
+   *
+   * @param belegung zu überprüfende Belegung
+   * @param alleBelegungen zu berücksichtigende Belegungen
+   */
+  private void validateModulvoraussetzungen(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
     List<ModulVoraussetzung> voraussetzungen =
             modulVorausetzungRepository.findAllByModulModulId(
                     belegung.getModul().getModulId());
@@ -438,17 +460,16 @@ public class BelegungService {
           HttpStatus.CONFLICT,
           "Unbekannter Modulvoraussetzungstyp: " + typ);
       }
-      List<Belegung> fruehereBelegungen =
-              belegungRepository
-                      .findAllBySemesterplanStudentUserIdAndModulModulIdAndSemesterplanSemesterLessThan(
-                              userId,
-                              vorausgesetztesModul.getModulId(),
-                              belegung.getSemesterplan().getSemester());
 
-        // Notwendige Voraussetzung muss bestanden sein
-        boolean erfuellt = fruehereBelegungen.stream()
-                .anyMatch(b ->
-                        "bestanden".equalsIgnoreCase(b.getStatus()));
+      // Notwendige Voraussetzung muss in einem früheren
+      // Semester bestanden worden sein.
+      boolean erfuellt = alleBelegungen.stream()
+        .filter(b -> vorausgesetztesModul.getModulId()
+          .equals(b.getModul().getModulId()))
+        .filter(b -> b.getSemesterplan().getSemester()
+          < belegung.getSemesterplan().getSemester())
+        .anyMatch(b ->
+          "bestanden".equalsIgnoreCase(b.getStatus()));
 
       if (!erfuellt) {
         throw new ResponseStatusException(
@@ -479,6 +500,22 @@ public class BelegungService {
    */
   private void validateEctsVoraussetzungen(Long userId, Belegung belegung) {
 
+    List<Belegung> alleBelegungen =
+      belegungRepository.findAllBySemesterplanStudentUserId(userId);
+
+    validateEctsVoraussetzungen(belegung, alleBelegungen);
+  }
+
+  /**
+   * Überprüft ECTS-Voraussetzungen und zusätzliche StuPO-Vorgaben
+   * anhand einer übergebenen Liste von Belegungen.
+   *
+   * @param belegung zu überprüfende Belegung
+   * @param alleBelegungen zu berücksichtigende Belegungen
+   */
+  private void validateEctsVoraussetzungen(
+    Belegung belegung, List<Belegung> alleBelegungen) {
+
     // StuPO der Studentin ermitteln.
     var stupo = belegung.getSemesterplan().getStudent().getStupo();
 
@@ -507,10 +544,6 @@ public class BelegungService {
       && !Stupo2024Regeln.BACHELORSEMINAR_MODULNUMMER.equals(modulnummer)) {
       return;
     }
-
-    // Alle Belegungen der Studentin über alle Semesterpläne abrufen.
-    List<Belegung> alleBelegungen =
-      belegungRepository.findAllBySemesterplanStudentUserId(userId);
 
     Set<Long> bestandeneModulIds = new HashSet<>();
 
