@@ -65,19 +65,19 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // Registrierung und Login erlauben
-                        .requestMatchers(HttpMethod.POST, "/user/register").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/user/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
 
                         // Benutzer bearbeiten: Anmeldung erforderlich
-                        .requestMatchers(HttpMethod.PATCH, "/user/**").authenticated()
-                        .requestMatchers(HttpMethod.DELETE, "/user/**").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/user/**").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/user/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/user/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/user/**").authenticated()
 
-                        .requestMatchers("/user/**", "/api/auth/**", "/role/**").permitAll()
-                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/user/**", "/api/auth/**", "/api/role/**").permitAll()
+                        .requestMatchers("/api/error").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/studentprofil").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/studentprofil/studieninformationen").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/studentprofil").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/studentprofil/studieninformationen").permitAll()
 
                         // Module: öffentlich lesbar (ohne Login)
                         .requestMatchers(HttpMethod.GET, "/api/module", "/api/module/**").permitAll()
