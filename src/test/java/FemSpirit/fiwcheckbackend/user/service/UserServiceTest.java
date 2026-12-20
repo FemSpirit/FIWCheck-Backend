@@ -1,6 +1,8 @@
 package FemSpirit.fiwcheckbackend.user.service;
 
 
+import FemSpirit.fiwcheckbackend.semesterplan.entity.Semesterplan;
+import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import FemSpirit.fiwcheckbackend.user.entity.User;
 import FemSpirit.fiwcheckbackend.user.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,9 @@ class UserServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private SemesterplanRepository semesterplanRepository;
+
     @InjectMocks
     private UserService userService;
 
@@ -62,13 +67,16 @@ class UserServiceTest {
         Long userId = 1L;
         authenticateUser(userId);
         User user = mock(User.class); // <-- Statt new User()
+        Semesterplan semesterplan = mock(Semesterplan.class);
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
+        given(semesterplanRepository.findAllByStudent_UserId(userId)).willReturn(List.of(semesterplan));
 
         // ACT
         userService.deleteUser(userId);
 
         // ASSERT
+        verify(semesterplanRepository).delete(semesterplan);
         verify(userRepository).delete(user);
     }
 
