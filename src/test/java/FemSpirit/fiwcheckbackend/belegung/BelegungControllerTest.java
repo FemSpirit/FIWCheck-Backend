@@ -273,5 +273,22 @@ class BelegungControllerTest
             verifyNoMoreInteractions(belegungService);
         }
 
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte ungültige belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidBelegungId() throws Exception
+        {
+            // Given
+            given(belegungService.getBelegung(USER_ID, 0L))
+                    .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Belegungs-ID"));
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung/0")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).getBelegung(USER_ID, 0L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
     }
 }
