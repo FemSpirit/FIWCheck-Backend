@@ -256,5 +256,22 @@ class BelegungControllerTest
             verifyNoMoreInteractions(belegungService);
         }
 
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given
+            given(belegungService.getBelegung(USER_ID, 999L))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung/999")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).getBelegung(USER_ID, 999L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
     }
 }
