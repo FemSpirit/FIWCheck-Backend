@@ -33,7 +33,8 @@ public class AuthenticationService {
                 .orElseThrow(() -> new RuntimeException("E-Mail oder Passwort ist falsch."));
 
         // Passwort überprüfen
-        if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
+        if (user.getPassword() == null
+                || !passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
             throw new RuntimeException("E-Mail oder Passwort ist falsch.");
         }
 
