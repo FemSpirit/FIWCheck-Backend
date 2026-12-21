@@ -237,4 +237,113 @@ class SemesterplanControllerTest
       verifyNoInteractions(semesterplanService);
     }
   }
+
+  @Nested
+  @DisplayName("GET /api/semesterplan/{semesterplanId}")
+  class GetSemesterplanByIdTests
+  {
+    @Test
+    @DisplayName("Sollte einen eigenen Semesterplan mit Status 200 OK zurückgeben")
+    void shouldReturnSemesterplanWhenIdExists() throws Exception
+    {
+      // Given
+      Long semesterplanId = 1L;
+
+      given(semesterplanService.getSemesterplanById(USER_ID, semesterplanId))
+        .willReturn(ersterSemesterplan);
+
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan/{semesterplanId}", semesterplanId)
+          .header("Authorization", "Bearer " + TOKEN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.semesterplanId").value(1))
+        .andExpect(jsonPath("$.semester").value(1))
+        .andExpect(jsonPath("$.studentId").value(1))
+        .andExpect(jsonPath("$.belegungen.length()").value(1))
+        .andExpect(jsonPath("$.belegungen[0].belegungId").value(10))
+        .andExpect(jsonPath("$.belegungen[0].status").value("bestanden"))
+        .andExpect(jsonPath("$.belegungen[0].teilnote").value(1.7))
+        .andExpect(jsonPath("$.belegungen[0].versuchsnummer").value(1))
+        .andExpect(jsonPath("$.belegungen[0].modulId").value(5))
+        .andExpect(jsonPath("$.belegungen[0].modulnummer").value("B11"))
+        .andExpect(jsonPath("$.belegungen[0].modulName").value("Programmierung 1"))
+        .andExpect(jsonPath("$.belegungen[0].ects").value(6));
+
+      verify(semesterplanService).getSemesterplanById(USER_ID, semesterplanId);
+      verifyNoMoreInteractions(semesterplanService);
+    }
+
+    @Test
+    @DisplayName("Sollte Status 404 Not Found zurückgeben, wenn der Semesterplan nicht existiert")
+    void shouldReturnNotFoundWhenSemesterplanDoesNotExist() throws Exception
+    {
+      // Given
+      Long nonExistentId = 999L;
+
+      given(semesterplanService.getSemesterplanById(USER_ID, nonExistentId))
+        .willThrow(new ResponseStatusException(
+          HttpStatus.NOT_FOUND,
+          "Semesterplan nicht gefunden"
+        ));
+
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan/{semesterplanId}", nonExistentId)
+          .header("Authorization", "Bearer " + TOKEN))
+        .andExpect(status().isNotFound());
+
+      verify(semesterplanService).getSemesterplanById(USER_ID, nonExistentId);
+      verifyNoMoreInteractions(semesterplanService);
+    }
+
+    @Test
+    @DisplayName("Sollte beim Zugriff auf einen fremden Semesterplan Status 403 Forbidden zurückgeben")
+    void shouldReturnForbiddenWhenSemesterplanBelongsToAnotherUser() throws Exception
+    {
+      // Given
+      Long fremderSemesterplanId = 99L;
+
+      given(semesterplanService.getSemesterplanById(USER_ID, fremderSemesterplanId))
+        .willThrow(new ResponseStatusException(
+          HttpStatus.FORBIDDEN,
+          "Du darfst diesen Semesterplan nicht abrufen"
+        ));
+
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan/{semesterplanId}", fremderSemesterplanId)
+          .header("Authorization", "Bearer " + TOKEN))
+        .andExpect(status().isForbidden());
+
+      verify(semesterplanService).getSemesterplanById(USER_ID, fremderSemesterplanId);
+      verifyNoMoreInteractions(semesterplanService);
+    }
+
+    @Test
+    @DisplayName("Sollte den Zugriff ohne JWT mit Status 401 Unauthorized ablehnen")
+    void shouldRejectRequestWhenJwtIsMissing() throws Exception
+    {
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan/{semesterplanId}", 1L))
+        .andExpect(status().isUnauthorized());
+
+      verifyNoInteractions(semesterplanService);
+    }
+
+    @Test
+    @DisplayName("Sollte den Zugriff bei ungültigem JWT mit Status 401 Unauthorized ablehnen")
+    void shouldRejectRequestWhenJwtIsInvalid() throws Exception
+    {
+      // Given
+      String invalidToken = "invalid-token";
+
+      given(jwtUtil.getClaims(invalidToken))
+        .willThrow(new JwtException("Invalid JWT"));
+
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan/{semesterplanId}", 1L)
+          .header("Authorization", "Bearer " + invalidToken))
+        .andExpect(status().isUnauthorized());
+
+      verifyNoInteractions(semesterplanService);
+    }
+  }
 }
