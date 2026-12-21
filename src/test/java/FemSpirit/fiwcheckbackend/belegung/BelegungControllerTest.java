@@ -291,13 +291,31 @@ class BelegungControllerTest
         }
 
         @Test
-        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff ohne JWT mit 401 Unauthorized ablehnen")
+        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff ohne JWT mit 401 UNAUTHORIZED ablehnen")
         void shouldRejectRequestWithoutJwt() throws Exception
         {
             mockMvc.perform(get("/api/belegung/10"))
                     .andExpect(status().isUnauthorized());
 
             verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff bei ungültigem JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldRejectRequestWithInvalidJwt() throws Exception
+        {
+            // Given
+            String invalidToken = "invalid-token";
+            given(jwtUtil.getClaims(invalidToken))
+                    .willThrow(new JwtException("Invalid JWT"));
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung/10")
+                            .header("Authorization", "Bearer " + invalidToken))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoMoreInteractions(belegungService);
+            verify(jwtUtil).getClaims(invalidToken);
         }
 
     }
