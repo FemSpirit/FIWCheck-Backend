@@ -13,4 +13,11 @@ public interface ModulRepository extends JpaRepository<Modul, Long> {
   Optional<Modul> findByModulnummer(String modulnummer);
 
   List<Modul> findByAngebotssemester(String angebotssemester);
+
+  // Module einer StuPO innerhalb eines Fachsemesterbereichs abrufen
+  List<Modul> findAllByStupo_StupoIdAndEmpfohlenesSemesterBetween(
+    Long stupoId,
+    Integer vonSemester,
+    Integer bisSemester
+  );
 }

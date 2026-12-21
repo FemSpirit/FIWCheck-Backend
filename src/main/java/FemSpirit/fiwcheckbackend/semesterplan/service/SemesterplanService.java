@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import java.util.List;
 import java.util.stream.Collectors;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
@@ -24,11 +25,14 @@ public class SemesterplanService {
 
   private final SemesterplanRepository semesterplanRepository;
   private final StudentRepository studentRepository;
+  private final BelegungService belegungService;
 
-  public SemesterplanService(SemesterplanRepository semesterplanRepository, StudentRepository studentRepository) {
+  public SemesterplanService(SemesterplanRepository semesterplanRepository, StudentRepository studentRepository,
+                             BelegungService belegungService) {
 
     this.semesterplanRepository = semesterplanRepository;
     this.studentRepository = studentRepository;
+    this.belegungService = belegungService;
   }
 
   /**
@@ -227,13 +231,16 @@ public class SemesterplanService {
    * Loescht automatisch den Semesterplan mit der hoechsten Semesterzahl
    * des angemeldeten Studenten.
    *
+   * Durch das Loeschen duerfen keine notwendigen Voraussetzungen
+   * verbleibender Belegungen verletzt werden.
+   *
    * @param userId ID des angemeldeten Studenten aus dem JWT
    * @throws ResponseStatusException wenn kein Semesterplan gefunden wird
    */
   @Transactional
   public void deleteSemesterplan(Long userId) {
 
-    // 1. Hoechsten Semesterplan des Studenten ermitteln
+    // 1. Höchsten Semesterplan des Studenten ermitteln
     Semesterplan letzterSemesterplan = semesterplanRepository
       .findTopByStudent_UserIdOrderBySemesterDesc(userId)
       .orElseThrow(() -> new ResponseStatusException(
@@ -241,7 +248,13 @@ public class SemesterplanService {
         "Kein Semesterplan gefunden"
       ));
 
-    // 2. Semesterplan loeschen
+    // 2. Abhängige Belegungen vor dem Löschen überprüfen
+    belegungService.validateSemesterplanLoeschung(
+      userId,
+      letzterSemesterplan.getSemesterplanId()
+    );
+
+    // 3. Semesterplan löschen
     semesterplanRepository.delete(letzterSemesterplan);
   }
 
