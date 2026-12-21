@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -222,7 +224,7 @@ class BelegungControllerTest
 
             // When & Then
             mockMvc.perform(get("/api/belegung/10")
-                    .header("Authorization", "Bearer " + TOKEN))
+                            .header("Authorization", "Bearer " + TOKEN))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.belegungId").value(10))
                     .andExpect(jsonPath("$.status").value("bestanden"))
@@ -234,6 +236,23 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
 
             verify(belegungService).getBelegung(USER_ID, 10L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte fremde Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForForeignBelegung() throws Exception
+        {
+            // Given
+            given(belegungService.getBelegung(USER_ID, 99L))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung/99")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).getBelegung(USER_ID, 99L);
             verifyNoMoreInteractions(belegungService);
         }
 
