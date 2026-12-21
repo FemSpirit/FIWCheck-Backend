@@ -207,4 +207,35 @@ class BelegungControllerTest
             verifyNoInteractions(belegungService);
         }
     }
+
+    @Nested
+    @DisplayName("GET /api/belegung/{id}")
+    class GetBelegungById
+    {
+        @Test
+        @DisplayName("GET /api/belegung({id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
+        void shouldReturnOwnBelegungById() throws Exception
+        {
+            // Given
+            given(belegungService.getBelegung(USER_ID, 10L))
+                    .willReturn(ersteBelegung);
+
+            // When & Then
+            mockMvc.perform(get("/api/belegung/10")
+                    .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.belegungId").value(10))
+                    .andExpect(jsonPath("$.status").value("bestanden"))
+                    .andExpect(jsonPath("$.teilnote").value(1.7))
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).getBelegung(USER_ID, 10L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+    }
 }
