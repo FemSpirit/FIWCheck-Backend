@@ -69,6 +69,7 @@ class SemesterplanControllerTest
     belegung.setModulnummer("B11");
     belegung.setModulName("Programmierung 1");
     belegung.setEcts(6);
+    belegung.setGesamtnotenrelevant(true);
 
     // Erster Semesterplan mit einer Belegung
     ersterSemesterplan = new SemesterplanResponseDto();
@@ -120,6 +121,7 @@ class SemesterplanControllerTest
         .andExpect(jsonPath("$[0].belegungen[0].modulnummer").value("B11"))
         .andExpect(jsonPath("$[0].belegungen[0].modulName").value("Programmierung 1"))
         .andExpect(jsonPath("$[0].belegungen[0].ects").value(6))
+        .andExpect(jsonPath("$[0].belegungen[0].gesamtnotenrelevant").value(true))
 
         // Zweiter Semesterplan
         .andExpect(jsonPath("$[1].semesterplanId").value(2))
@@ -167,6 +169,52 @@ class SemesterplanControllerTest
         .andExpect(jsonPath("$[0].belegungen").isEmpty());
 
       verify(semesterplanService).getSemesterplanByStudentId(andereUserId);
+      verifyNoMoreInteractions(semesterplanService);
+    }
+    @Test
+    @DisplayName("Sollte Belegungen den jeweiligen Semesterplänen korrekt zugeordnet zurückgeben")
+    void shouldReturnBelegungenAssignedToCorrectSemesterplaene() throws Exception
+    {
+      // Given
+      BelegungResponseDto zweiteBelegung = new BelegungResponseDto();
+
+      zweiteBelegung.setBelegungId(20L);
+      zweiteBelegung.setModulId(7L);
+      zweiteBelegung.setModulnummer("B21");
+      zweiteBelegung.setModulName("Programmierung 2");
+      zweiteBelegung.setEcts(6);
+      zweiteBelegung.setStatus("vorgemerkt");
+      zweiteBelegung.setVersuchsnummer(1);
+      zweiteBelegung.setGesamtnotenrelevant(false);
+
+      zweiterSemesterplan.setBelegungen(List.of(zweiteBelegung));
+
+      given(semesterplanService.getSemesterplanByStudentId(USER_ID))
+        .willReturn(List.of(ersterSemesterplan, zweiterSemesterplan));
+
+      // When & Then
+      mockMvc.perform(get("/api/semesterplan")
+          .header("Authorization", "Bearer " + TOKEN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+
+        // Belegung im ersten Semester
+        .andExpect(jsonPath("$[0].semesterplanId").value(1))
+        .andExpect(jsonPath("$[0].semester").value(1))
+        .andExpect(jsonPath("$[0].belegungen.length()").value(1))
+        .andExpect(jsonPath("$[0].belegungen[0].belegungId").value(10))
+        .andExpect(jsonPath("$[0].belegungen[0].modulnummer").value("B11"))
+        .andExpect(jsonPath("$[0].belegungen[0].gesamtnotenrelevant").value(true))
+
+        // Belegung im zweiten Semester
+        .andExpect(jsonPath("$[1].semesterplanId").value(2))
+        .andExpect(jsonPath("$[1].semester").value(2))
+        .andExpect(jsonPath("$[1].belegungen.length()").value(1))
+        .andExpect(jsonPath("$[1].belegungen[0].belegungId").value(20))
+        .andExpect(jsonPath("$[1].belegungen[0].modulnummer").value("B21"))
+        .andExpect(jsonPath("$[1].belegungen[0].gesamtnotenrelevant").value(false));
+
+      verify(semesterplanService).getSemesterplanByStudentId(USER_ID);
       verifyNoMoreInteractions(semesterplanService);
     }
 
@@ -267,7 +315,8 @@ class SemesterplanControllerTest
         .andExpect(jsonPath("$.belegungen[0].modulId").value(5))
         .andExpect(jsonPath("$.belegungen[0].modulnummer").value("B11"))
         .andExpect(jsonPath("$.belegungen[0].modulName").value("Programmierung 1"))
-        .andExpect(jsonPath("$.belegungen[0].ects").value(6));
+        .andExpect(jsonPath("$.belegungen[0].ects").value(6))
+        .andExpect(jsonPath("$.belegungen[0].gesamtnotenrelevant").value(true));
 
       verify(semesterplanService).getSemesterplanById(USER_ID, semesterplanId);
       verifyNoMoreInteractions(semesterplanService);
