@@ -7,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/login")
 @CrossOrigin(origins = "http://localhost:4200")
 public class AuthenticationController {
 
@@ -18,7 +17,7 @@ public class AuthenticationController {
     }
 
     // Login für Studierende und Lehrende
-    @PostMapping("/login")
+    @PostMapping("/api/login")
     public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO loginRequest) {
         LoginResponseDTO response = authenticationService.login(loginRequest);
 
@@ -26,7 +25,7 @@ public class AuthenticationController {
     }
 
     // Login für Administratoren
-    @PostMapping("/auth/admin/login")
+    @PostMapping("/admin/login")
     public ResponseEntity<LoginResponseDTO> adminLogin(@RequestBody LoginRequestDTO loginRequest) {
         LoginResponseDTO response = authenticationService.adminLogin(loginRequest);
         return ResponseEntity.ok(response);
