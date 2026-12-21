@@ -37,6 +37,12 @@ public class AuthenticationService {
             throw new RuntimeException("E-Mail oder Passwort ist falsch.");
         }
 
+        // Admins müssen den separaten Admin Login verwenden
+        if (!user.isActive()
+                || user.getRole() == null || "admin".equalsIgnoreCase(user.getRole().getName())) {
+            throw loginFail();
+        }
+
         // JWT erstellen
         String token = jwtUtil.generateToken(user);
 
@@ -74,12 +80,6 @@ public class AuthenticationService {
         // Admin-Rolle und Kontostatus überprüfen
         if (user.getRole() == null || !"admin".equalsIgnoreCase(user.getRole().getName())
                 || !user.isActive()) {
-            throw loginFail();
-        }
-
-        // Admins müssen den separaten Admin-Login verwenden
-        if (!user.isActive()
-                || user.getRole() == null || "admin".equalsIgnoreCase(user.getRole().getName())) {
             throw loginFail();
         }
 
