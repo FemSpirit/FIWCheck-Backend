@@ -65,6 +65,7 @@ class BelegungControllerTest
         ersteBelegung.setModulnummer("B11");
         ersteBelegung.setModulName("Programmierung");
         ersteBelegung.setEcts(5);
+        ersteBelegung.setGesamtnotenrelevant(true);
 
         zweiteBelegung = new BelegungResponseDto();
         zweiteBelegung.setBelegungId(11L);
@@ -75,6 +76,7 @@ class BelegungControllerTest
         zweiteBelegung.setModulnummer("B12");
         zweiteBelegung.setModulName("Rechnerarchitektur / Betriebssysteme");
         zweiteBelegung.setEcts(6);
+        zweiteBelegung.setGesamtnotenrelevant(false);
     }
 
     @Nested
@@ -102,6 +104,7 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$[0].modulnummer").value("B11"))
                     .andExpect(jsonPath("$[0].modulName").value("Programmierung"))
                     .andExpect(jsonPath("$[0].ects").value(5))
+                    .andExpect(jsonPath("$[0].gesamtnotenrelevant").value(true))
                     .andExpect(jsonPath("$[1].belegungId").value(11))
                     .andExpect(jsonPath("$[1].status").value("belegt"))
                     .andExpect(jsonPath("$[1].teilnote").isEmpty())
@@ -109,7 +112,8 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$[1].modulId").value(6))
                     .andExpect(jsonPath("$[1].modulnummer").value("B12"))
                     .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
-                    .andExpect(jsonPath("$[1].ects").value(6));
+                    .andExpect(jsonPath("$[1].ects").value(6))
+                    .andExpect(jsonPath("$[1].gesamtnotenrelevant").value(false));
 
             verify(belegungService).getAllBelegungen(USER_ID);
             verifyNoMoreInteractions(belegungService);
@@ -137,6 +141,7 @@ class BelegungControllerTest
             belegungStudentinB.setModulnummer("B33");
             belegungStudentinB.setModulName("Datenbanksysteme");
             belegungStudentinB.setEcts(5);
+            belegungStudentinB.setGesamtnotenrelevant(true);
 
             given(belegungService.getAllBelegungen(andereUserId))
                     .willReturn(List.of(belegungStudentinB));
@@ -147,7 +152,8 @@ class BelegungControllerTest
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.length()").value(1))
                     .andExpect(jsonPath("$[0].belegungId").value(99))
-                    .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"));
+                    .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"))
+                    .andExpect(jsonPath("$[0].gesamtnotenrelevant").value(true));
 
             verify(belegungService).getAllBelegungen(andereUserId);
             verifyNoMoreInteractions(belegungService);
