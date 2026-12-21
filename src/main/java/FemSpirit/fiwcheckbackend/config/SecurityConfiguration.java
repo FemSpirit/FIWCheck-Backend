@@ -73,7 +73,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/login").permitAll()
 
                         // Separate Admin Login erlauben
-                        .requestMatchers(HttpMethod.POST, "/admin/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/admin/login").permitAll()
 
                         // Zugriff auf Admin Bereich für Administratore
                         .requestMatchers(adminEndpoints).hasRole("ADMIN")
