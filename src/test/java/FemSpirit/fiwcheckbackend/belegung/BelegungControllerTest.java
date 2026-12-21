@@ -231,6 +231,7 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$.teilnote").value(1.7))
                     .andExpect(jsonPath("$.versuchsnummer").value(1))
                     .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
                     .andExpect(jsonPath("$.modulName").value("Programmierung"))
                     .andExpect(jsonPath("$.ects").value(5))
                     .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
@@ -288,6 +289,20 @@ class BelegungControllerTest
 
             verify(belegungService).getBelegung(USER_ID, 0L);
             verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte nicht-numerische belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNonNumericBelegungId() throws Exception
+        {
+            // Given: Pfadparameter ist keine gültige Long-ID
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 Bad Request ab
+            mockMvc.perform(get("/api/belegung/abc")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
         }
 
         @Test
