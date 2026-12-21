@@ -290,5 +290,15 @@ class BelegungControllerTest
             verifyNoMoreInteractions(belegungService);
         }
 
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff ohne JWT mit 401 Unauthorized ablehnen")
+        void shouldRejectRequestWithoutJwt() throws Exception
+        {
+            mockMvc.perform(get("/api/belegung/10"))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoMoreInteractions(belegungService);
+        }
+
     }
 }
