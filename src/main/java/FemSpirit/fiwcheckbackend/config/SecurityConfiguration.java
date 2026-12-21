@@ -13,6 +13,8 @@ import FemSpirit.fiwcheckbackend.auth.filter.JwtAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -55,6 +57,8 @@ public class SecurityConfiguration {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        RequestMatcher adminEndpoints =
+                PathPatternRequestMatcher.withDefaults().matcher("/admin/**");
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
@@ -67,6 +71,12 @@ public class SecurityConfiguration {
                         // Registrierung und Login erlauben
                         .requestMatchers(HttpMethod.POST, "/api/user/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+
+                        // Separate Admin Login erlauben
+                        .requestMatchers(HttpMethod.POST, "/admin/login").permitAll()
+
+                        // Zugriff auf Admin Bereich für Administratore
+                        .requestMatchers(adminEndpoints).hasRole("ADMIN")
 
                         // Benutzer bearbeiten: Anmeldung erforderlich
                         .requestMatchers(HttpMethod.PATCH, "/api/user/**").authenticated()
@@ -88,6 +98,9 @@ public class SecurityConfiguration {
                         // Belegung: Nur Studenten
                         .requestMatchers("/api/belegung", "/api/belegung/**").hasRole("STUDENT")
 
+                        // Kohortenübersicht: Nur Lehrende
+                        .requestMatchers(HttpMethod.GET, "/api/kohorte").hasRole("LECTURER")
+
                         // Alle übrigen Endpunkte benoetigen eine Anmeldung
                         .anyRequest().authenticated()
                 )
@@ -99,10 +112,17 @@ public class SecurityConfiguration {
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable())
 
-                // Nicht angemeldet oder ungültiges JWT: 401
+                // Nicht angemeldet oder ungültiges JWT: 401 und bei Admin bereich 403
                 .exceptionHandling(exception -> exception
-                .authenticationEntryPoint((request, response, authException) ->
-                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED))
+                .authenticationEntryPoint((request, response, authException) -> {
+                            if (adminEndpoints.matches(request)) {
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Admin Login erforderlich");
+
+                            } else {
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Bitte loggen Sie sich ein");
+                            }
+                        })
+
                 // Angemeldet, aber keine Berechtigung: 403
                 .accessDeniedHandler((request, response, accessDeniedException) ->
                         response.setStatus(HttpServletResponse.SC_FORBIDDEN))
