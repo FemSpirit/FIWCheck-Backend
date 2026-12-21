@@ -32,4 +32,12 @@ public interface BelegungRepository extends JpaRepository<Belegung, Long> {
     Long modulId,
     String status
   );
+
+  // Andere Belegungen desselben Moduls mit abweichendem Status prüfen
+  boolean existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNotAndBelegungIdNot(
+    Long userId,
+    Long modulId,
+    String status,
+    Long belegungId
+  );
 }
