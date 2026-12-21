@@ -215,14 +215,14 @@ class BelegungControllerTest
     class GetBelegungById
     {
         @Test
-        @DisplayName("GET /api/belegung({id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
+        @DisplayName("GET /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
         void shouldReturnOwnBelegungById() throws Exception
         {
-            // Given
+            // Given: Eigene Belegung (belegungId = 10L) ist für die authentifizierte Studentin vorhanden
             given(belegungService.getBelegung(USER_ID, 10L))
                     .willReturn(ersteBelegung);
 
-            // When & Then
+            // When & Then: HTTP 200 OK und vollständiges DTO
             mockMvc.perform(get("/api/belegung/10")
                             .header("Authorization", "Bearer " + TOKEN))
                     .andExpect(status().isOk())
@@ -243,11 +243,11 @@ class BelegungControllerTest
         @DisplayName("GET /api/belegung/{id} - Sollte fremde Belegung mit 404 NOT FOUND ablehnen")
         void shouldReturnNotFoundForForeignBelegung() throws Exception
         {
-            // Given
+            // Given: Service wirft 404, weil die Belegung einer anderen Person gehört
             given(belegungService.getBelegung(USER_ID, 99L))
                     .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
 
-            // When & Then
+            // When & Then: Fremde Belegung wird mit HTTP 404 Not Found abgelehnt
             mockMvc.perform(get("/api/belegung/99")
                             .header("Authorization", "Bearer " + TOKEN))
                     .andExpect(status().isNotFound());
@@ -260,11 +260,11 @@ class BelegungControllerTest
         @DisplayName("GET /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
         void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
         {
-            // Given
+            // Given: Keine Belegung mit der angefragten ID vorhanden
             given(belegungService.getBelegung(USER_ID, 999L))
                     .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
 
-            // When & Then
+            // When & Then: HTTP 404 Not Found ohne weitere Service-Aufrufe
             mockMvc.perform(get("/api/belegung/999")
                             .header("Authorization", "Bearer " + TOKEN))
                     .andExpect(status().isNotFound());
@@ -277,11 +277,11 @@ class BelegungControllerTest
         @DisplayName("GET /api/belegung/{id} - Sollte ungültige belegungId mit 400 BAD REQUEST ablehnen")
         void shouldReturnBadRequestForInvalidBelegungId() throws Exception
         {
-            // Given
+            // Given: Service lehnt ungültige ID (0L) mit HTTP 400 Bad Request ab
             given(belegungService.getBelegung(USER_ID, 0L))
                     .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Belegungs-ID"));
 
-            // When & Then
+            // When & Then: Ungültige ID liefert HTTP 400 Bad Request
             mockMvc.perform(get("/api/belegung/0")
                             .header("Authorization", "Bearer " + TOKEN))
                     .andExpect(status().isBadRequest());
@@ -294,6 +294,9 @@ class BelegungControllerTest
         @DisplayName("GET /api/belegung/{id} - Sollte Zugriff ohne JWT mit 401 UNAUTHORIZED ablehnen")
         void shouldRejectRequestWithoutJwt() throws Exception
         {
+            // Given: Kein Authorization-Header / kein JWT vorhanden
+
+            // When & Then: Request wird vor dem Controller mit HTTP 401 Unauthorized abgelehnt
             mockMvc.perform(get("/api/belegung/10"))
                     .andExpect(status().isUnauthorized());
 
@@ -304,18 +307,18 @@ class BelegungControllerTest
         @DisplayName("GET /api/belegung/{id} - Sollte Zugriff bei ungültigem JWT mit 401 UNAUTHORIZED ablehnen")
         void shouldRejectRequestWithInvalidJwt() throws Exception
         {
-            // Given
+            // Given: Ungültiges Token führt beim Parsen zu einer JwtException
             String invalidToken = "invalid-token";
             given(jwtUtil.getClaims(invalidToken))
                     .willThrow(new JwtException("Invalid JWT"));
 
-            // When & Then
+            // When & Then: Request mit ungültigem Bearer-Token wird mit HTTP 401 Unauthorized abgelehnt
             mockMvc.perform(get("/api/belegung/10")
                             .header("Authorization", "Bearer " + invalidToken))
                     .andExpect(status().isUnauthorized());
 
-            verifyNoMoreInteractions(belegungService);
             verify(jwtUtil).getClaims(invalidToken);
+            verifyNoMoreInteractions(belegungService);
         }
 
     }
