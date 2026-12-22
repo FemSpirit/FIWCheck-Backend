@@ -2,6 +2,7 @@ package FemSpirit.fiwcheckbackend.belegung;
 
 import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
 import FemSpirit.fiwcheckbackend.belegung.controller.BelegungController;
+import FemSpirit.fiwcheckbackend.belegung.dto.BelegungRequestDto;
 import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +27,7 @@ import java.util.List;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -339,9 +342,65 @@ class BelegungControllerTest
     }
 
     @Nested
-    @DisplayName("POST (api/belegung")
+    @DisplayName("POST /api/belegung")
     class CreateBelegungTests
     {
+        // Eigenes Happy-Path-DTO für POST, getrennt von den GET-Fixtures (ersteBelegung/zweiteBelegung)
+        private BelegungResponseDto erzeugeVorgemerkteBelegung()
+        {
+            BelegungResponseDto dto = new BelegungResponseDto();
+            dto.setBelegungId(20L);
+            // Status ist beim Anlegen ohne Angabe standardmäßig "vorgemerkt"
+            dto.setStatus("vorgemerkt");
+            // Beim Belegen liegt noch keine Note vor
+            dto.setTeilnote(null);
+            dto.setVersuchsnummer(1);
+            dto.setModulId(5L);
+            dto.setModulnummer("B11");
+            dto.setModulName("Programmierung");
+            dto.setEcts(5);
+            dto.setGesamtnotenrelevant(true);
+            return dto;
+        }
 
+        @Test
+        @DisplayName("POST /api/belegung - Sollte neue Belegung mit 201 CREATED anlegen")
+        void shouldCreateBelegungAndReturn201() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) sendet gültige IDs; Service liefert vorgemerkte Belegung
+            BelegungResponseDto erstellteBelegung = erzeugeVorgemerkteBelegung();
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willReturn(erstellteBelegung);
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 201 Created, vollständiges DTO und übergibt erwartete Request-Werte
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.belegungId").value(20))
+                    .andExpect(jsonPath("$.status").value("vorgemerkt"))
+                    .andExpect(jsonPath("$.teilnote").isEmpty())
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && req.getStatus() == null
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
