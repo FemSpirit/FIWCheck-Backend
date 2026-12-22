@@ -541,5 +541,41 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte unzulässige Teilnote mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidTeilnote() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine Teilnote bei vorgemerktem Status; Service lehnt mit 400 BAD REQUEST ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Eine Teilnote darf nur bei bestandenen Belegungen eingetragen werden."));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5,
+                      "status": "vorgemerkt",
+                      "teilnote": 1.7
+                    }
+                    """;
+
+            // When & Then: POST liefert 400 BAD REQUEST und prüft den HTTP-Status
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && "vorgemerkt".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("1.7")) == 0
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
