@@ -846,5 +846,23 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ungültiges JSON mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForMalformedJson() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet syntaktisch ungültigen JSON-Body
+            Long belegungId = 10L;
+            String invalidJson = "{ \"status\": \"bestanden\", ";
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 BAD REQUEST ab
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalidJson))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
