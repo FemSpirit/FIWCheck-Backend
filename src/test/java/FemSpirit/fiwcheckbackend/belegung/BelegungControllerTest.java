@@ -508,5 +508,38 @@ class BelegungControllerTest
 
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte ungültigen Status mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidStatus() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet den Status "offen"; Service lehnt mit 400 BAD REQUEST ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Offene Module besitzen keine Belegung. Zum Entfernen einer Belegung muss DELETE verwendet werden."));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5,
+                      "status": "offen"
+                    }
+                    """;
+
+            // When & Then: POST liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && "offen".equals(req.getStatus())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
