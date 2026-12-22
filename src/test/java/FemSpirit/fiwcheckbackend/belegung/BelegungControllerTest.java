@@ -1049,5 +1049,34 @@ class BelegungControllerTest
 
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte LECTURER-Rolle mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForLecturerRole() throws Exception
+        {
+            // Given: Gültiges JWT gehört zu einer LECTURER-Rolle ohne Zugriff auf Belegungen
+            Long belegungId = 10L;
+            String lecturerToken = "lecturer-token";
+            Claims lecturerClaims = mock(Claims.class);
+            given(jwtUtil.getClaims(lecturerToken)).willReturn(lecturerClaims);
+            given(lecturerClaims.get("userId", Long.class)).willReturn(2L);
+            given(lecturerClaims.get("role", String.class)).willReturn("LECTURER");
+
+            String requestBody = """
+                    {
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 403 FORBIDDEN und ruft den Service nicht auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + lecturerToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
