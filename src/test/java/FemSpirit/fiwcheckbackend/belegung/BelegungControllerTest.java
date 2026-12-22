@@ -212,7 +212,7 @@ class BelegungControllerTest
 
     @Nested
     @DisplayName("GET /api/belegung/{id}")
-    class GetBelegungById
+    class GetBelegungByIdTests
     {
         @Test
         @DisplayName("GET /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
@@ -335,6 +335,13 @@ class BelegungControllerTest
             verify(jwtUtil).getClaims(invalidToken);
             verifyNoMoreInteractions(belegungService);
         }
+
+    }
+
+    @Nested
+    @DisplayName("POST (api/belegung")
+    class CreateBelegungTests
+    {
 
     }
 }
