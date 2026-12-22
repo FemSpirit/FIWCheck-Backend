@@ -609,5 +609,37 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte fehlende Modulvoraussetzung mit 409 CONFLICT ablehnen")
+        void shouldReturnConflictForMissingRequirement() throws Exception
+        {
+            // Given: Notwendige Modulvoraussetzung (NV) ist nicht erfüllt; Service lehnt mit 409 CONFLICT ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Modulvoraussetzung nicht erfüllt: Programmieren 1"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 409 CONFLICT und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isConflict());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && req.getStatus() == null
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
