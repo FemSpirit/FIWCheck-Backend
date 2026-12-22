@@ -688,5 +688,33 @@ class BelegungControllerTest
             verify(jwtUtil).getClaims("invalid-token");
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Nutzer ohne STUDENT-Rolle mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForNonStudentRole() throws Exception
+        {
+            // Given: Gültiges JWT gehört einer Lehrenden (ROLE_LECTURER), nicht einer Studentin
+            Claims claims = mock(Claims.class);
+            given(jwtUtil.getClaims("lecturer-token")).willReturn(claims);
+            given(claims.get("userId", Long.class)).willReturn(99L);
+            given(claims.get("role", String.class)).willReturn("LECTURER");
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: Security blockt mit 403 Forbidden; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer lecturer-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
+            verify(jwtUtil).getClaims("lecturer-token");
+            verifyNoInteractions(belegungService);
+        }
     }
 }
