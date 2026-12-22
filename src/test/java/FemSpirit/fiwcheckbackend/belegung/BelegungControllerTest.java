@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -65,6 +67,7 @@ class BelegungControllerTest
         ersteBelegung.setModulnummer("B11");
         ersteBelegung.setModulName("Programmierung");
         ersteBelegung.setEcts(5);
+        ersteBelegung.setGesamtnotenrelevant(true);
 
         zweiteBelegung = new BelegungResponseDto();
         zweiteBelegung.setBelegungId(11L);
@@ -75,6 +78,7 @@ class BelegungControllerTest
         zweiteBelegung.setModulnummer("B12");
         zweiteBelegung.setModulName("Rechnerarchitektur / Betriebssysteme");
         zweiteBelegung.setEcts(6);
+        zweiteBelegung.setGesamtnotenrelevant(false);
     }
 
     @Nested
@@ -102,6 +106,7 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$[0].modulnummer").value("B11"))
                     .andExpect(jsonPath("$[0].modulName").value("Programmierung"))
                     .andExpect(jsonPath("$[0].ects").value(5))
+                    .andExpect(jsonPath("$[0].gesamtnotenrelevant").value(true))
                     .andExpect(jsonPath("$[1].belegungId").value(11))
                     .andExpect(jsonPath("$[1].status").value("belegt"))
                     .andExpect(jsonPath("$[1].teilnote").isEmpty())
@@ -109,7 +114,8 @@ class BelegungControllerTest
                     .andExpect(jsonPath("$[1].modulId").value(6))
                     .andExpect(jsonPath("$[1].modulnummer").value("B12"))
                     .andExpect(jsonPath("$[1].modulName").value("Rechnerarchitektur / Betriebssysteme"))
-                    .andExpect(jsonPath("$[1].ects").value(6));
+                    .andExpect(jsonPath("$[1].ects").value(6))
+                    .andExpect(jsonPath("$[1].gesamtnotenrelevant").value(false));
 
             verify(belegungService).getAllBelegungen(USER_ID);
             verifyNoMoreInteractions(belegungService);
@@ -137,6 +143,7 @@ class BelegungControllerTest
             belegungStudentinB.setModulnummer("B33");
             belegungStudentinB.setModulName("Datenbanksysteme");
             belegungStudentinB.setEcts(5);
+            belegungStudentinB.setGesamtnotenrelevant(true);
 
             given(belegungService.getAllBelegungen(andereUserId))
                     .willReturn(List.of(belegungStudentinB));
@@ -147,7 +154,8 @@ class BelegungControllerTest
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.length()").value(1))
                     .andExpect(jsonPath("$[0].belegungId").value(99))
-                    .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"));
+                    .andExpect(jsonPath("$[0].modulName").value("Datenbanksysteme"))
+                    .andExpect(jsonPath("$[0].gesamtnotenrelevant").value(true));
 
             verify(belegungService).getAllBelegungen(andereUserId);
             verifyNoMoreInteractions(belegungService);
@@ -200,5 +208,133 @@ class BelegungControllerTest
 
             verifyNoInteractions(belegungService);
         }
+    }
+
+    @Nested
+    @DisplayName("GET /api/belegung/{id}")
+    class GetBelegungById
+    {
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
+        void shouldReturnOwnBelegungById() throws Exception
+        {
+            // Given: Eigene Belegung (belegungId = 10L) ist für die authentifizierte Studentin vorhanden
+            given(belegungService.getBelegung(USER_ID, 10L))
+                    .willReturn(ersteBelegung);
+
+            // When & Then: HTTP 200 OK und vollständiges DTO
+            mockMvc.perform(get("/api/belegung/10")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.belegungId").value(10))
+                    .andExpect(jsonPath("$.status").value("bestanden"))
+                    .andExpect(jsonPath("$.teilnote").value(1.7))
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).getBelegung(USER_ID, 10L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte fremde Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForForeignBelegung() throws Exception
+        {
+            // Given: Service wirft 404, weil die Belegung einer anderen Person gehört
+            given(belegungService.getBelegung(USER_ID, 99L))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
+
+            // When & Then: Fremde Belegung wird mit HTTP 404 Not Found abgelehnt
+            mockMvc.perform(get("/api/belegung/99")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).getBelegung(USER_ID, 99L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given: Keine Belegung mit der angefragten ID vorhanden
+            given(belegungService.getBelegung(USER_ID, 999L))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Eigene Belegung nicht gefunden"));
+
+            // When & Then: HTTP 404 Not Found ohne weitere Service-Aufrufe
+            mockMvc.perform(get("/api/belegung/999")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).getBelegung(USER_ID, 999L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte ungültige belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidBelegungId() throws Exception
+        {
+            // Given: Service lehnt ungültige ID (0L) mit HTTP 400 Bad Request ab
+            given(belegungService.getBelegung(USER_ID, 0L))
+                    .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Belegungs-ID"));
+
+            // When & Then: Ungültige ID liefert HTTP 400 Bad Request
+            mockMvc.perform(get("/api/belegung/0")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).getBelegung(USER_ID, 0L);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte nicht-numerische belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNonNumericBelegungId() throws Exception
+        {
+            // Given: Pfadparameter ist keine gültige Long-ID
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 Bad Request ab
+            mockMvc.perform(get("/api/belegung/abc")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff ohne JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldRejectRequestWithoutJwt() throws Exception
+        {
+            // Given: Kein Authorization-Header / kein JWT vorhanden
+
+            // When & Then: Request wird vor dem Controller mit HTTP 401 Unauthorized abgelehnt
+            mockMvc.perform(get("/api/belegung/10"))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("GET /api/belegung/{id} - Sollte Zugriff bei ungültigem JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldRejectRequestWithInvalidJwt() throws Exception
+        {
+            // Given: Ungültiges Token führt beim Parsen zu einer JwtException
+            String invalidToken = "invalid-token";
+            given(jwtUtil.getClaims(invalidToken))
+                    .willThrow(new JwtException("Invalid JWT"));
+
+            // When & Then: Request mit ungültigem Bearer-Token wird mit HTTP 401 Unauthorized abgelehnt
+            mockMvc.perform(get("/api/belegung/10")
+                            .header("Authorization", "Bearer " + invalidToken))
+                    .andExpect(status().isUnauthorized());
+
+            verify(jwtUtil).getClaims(invalidToken);
+            verifyNoMoreInteractions(belegungService);
+        }
+
     }
 }
