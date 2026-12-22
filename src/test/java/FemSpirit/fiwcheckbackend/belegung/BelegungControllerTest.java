@@ -462,5 +462,34 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte nicht existierenden Semesterplan mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForUnknownSemesterplan() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine nicht existierende semesterplanId; Service wirft 404 NOT FOUND
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Semesterplan nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 999,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(999L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
