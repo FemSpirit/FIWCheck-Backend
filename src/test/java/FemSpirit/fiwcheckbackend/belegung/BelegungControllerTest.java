@@ -722,7 +722,7 @@ class BelegungControllerTest
     class UpdateBelegungTests
     {
         @Test
-        @DisplayName("PUT /api/belegung/{belegungId} - Sollte eigene Belegung mit Status 200 OK aktualisieren")
+        @DisplayName("PUT /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK aktualisieren")
         void shouldUpdateOwnBelegung() throws Exception
         {
             // Given: Authentifizierte Studentin (USER_ID) aktualisiert eine eigene Belegung (belegungId = 10L)
@@ -770,6 +770,42 @@ class BelegungControllerTest
                     "bestanden".equals(req.getStatus())
                             && req.getTeilnote() != null
                             && req.getTeilnote().compareTo(new BigDecimal("1.7")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte Aktualisieren einer fremden Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenUpdatingForeignBelegung() throws Exception
+        {
+            // Given: Service findet keine eigene Belegung für USER_ID (gehört Studentin B) und lehnt mit 404 NOT FOUND ab
+            Long fremdeBelegungId = 99L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(fremdeBelegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Eigene Belegung nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 2.0,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", fremdeBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(fremdeBelegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("2.0")) == 0
                             && Integer.valueOf(1).equals(req.getVersuchsnummer())
             ));
             verifyNoMoreInteractions(belegungService);
