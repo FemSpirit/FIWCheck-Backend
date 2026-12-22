@@ -402,5 +402,36 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zuordnung zu fremdem Semesterplan mit 403 FORBIDDEN ablehnen")
+        void shouldRejectForeignSemesterplanWith403() throws Exception
+        {
+            // Given: Authentifizierte Studentin A (USER_ID) sendet eine semesterplanId von Studentin B; Service wirft 403
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Du darfst diesem Semesterplan keine Belegung hinzufügen"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 99,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 403 Forbidden und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(99L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
