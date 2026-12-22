@@ -641,5 +641,26 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zugriff ohne JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWhenMissingToken() throws Exception
+        {
+            // Given: Anfrage ohne Authorization-Header
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: authenticationEntryPoint liefert 401 UNAUTHORIZED; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
