@@ -365,7 +365,7 @@ class BelegungControllerTest
 
         @Test
         @DisplayName("POST /api/belegung - Sollte neue Belegung mit 201 CREATED anlegen")
-        void shouldCreateBelegungAndReturn201() throws Exception
+        void shouldReturnCreatedBelegung() throws Exception
         {
             // Given: Authentifizierte Studentin (USER_ID) sendet gültige IDs; Service liefert vorgemerkte Belegung
             BelegungResponseDto erstellteBelegung = erzeugeVorgemerkteBelegung();
@@ -405,7 +405,7 @@ class BelegungControllerTest
 
         @Test
         @DisplayName("POST /api/belegung - Sollte Zuordnung zu fremdem Semesterplan mit 403 FORBIDDEN ablehnen")
-        void shouldRejectForeignSemesterplanWith403() throws Exception
+        void shouldReturnForbiddenForForeignSemesterplan() throws Exception
         {
             // Given: Authentifizierte Studentin A (USER_ID) sendet eine semesterplanId von Studentin B; Service wirft 403
             given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
@@ -430,6 +430,35 @@ class BelegungControllerTest
             verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
                     Long.valueOf(99L).equals(req.getSemesterplanId())
                             && Long.valueOf(5L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte nicht existierendes Modul mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForUnknownModul() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine nicht existierende modulId; Service wirft 404
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Modul nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 999
+                    }
+                    """;
+
+            // When & Then: POST liefert 404 Not Found und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(999L).equals(req.getModulId())
             ));
             verifyNoMoreInteractions(belegungService);
         }
