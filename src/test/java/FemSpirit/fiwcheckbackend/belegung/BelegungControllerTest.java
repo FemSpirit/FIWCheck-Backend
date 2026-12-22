@@ -965,5 +965,42 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte geänderte Modulzuordnung mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestWhenModulIdChanged() throws Exception
+        {
+            // Given: Service erlaubt keine Änderung der modulId bei PUT
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Modulzuordnung darf nicht verändert werden"));
+
+            String requestBody = """
+                    {
+                      "modulId": 99,
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    Long.valueOf(99L).equals(req.getModulId())
+                            && req.getSemesterplanId() == null
+                            && req.getTeilnote() == null
+                            && "belegt".equals(req.getStatus())
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
