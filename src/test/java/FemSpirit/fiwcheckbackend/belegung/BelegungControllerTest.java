@@ -810,5 +810,41 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given: Keine Belegung mit der angegebenen ID vorhanden; Service lehnt mit 404 NOT FOUND ab
+            Long unbekannteBelegungId = 999L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(unbekannteBelegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Eigene Belegung nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 2.0,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", unbekannteBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(unbekannteBelegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("2.0")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
