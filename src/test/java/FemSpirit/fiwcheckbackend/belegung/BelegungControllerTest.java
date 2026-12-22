@@ -1002,5 +1002,27 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ohne Authorization-Header mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWithoutAuthorizationHeader() throws Exception
+        {
+            // Given: Keine Authentifizierung im Request-Header gesetzt
+            Long belegungId = 10L;
+            String requestBody = """
+                    {
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 401 UNAUTHORIZED und ruft den Service nicht auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
