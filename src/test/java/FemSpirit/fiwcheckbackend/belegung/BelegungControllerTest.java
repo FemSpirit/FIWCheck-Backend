@@ -26,8 +26,7 @@ import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -715,6 +714,65 @@ class BelegungControllerTest
 
             verify(jwtUtil).getClaims("lecturer-token");
             verifyNoInteractions(belegungService);
+        }
+    }
+
+    @Nested
+    @DisplayName("PUT /api/belegung/{id}")
+    class UpdateBelegungTests
+    {
+        @Test
+        @DisplayName("PUT /api/belegung/{belegungId} - Sollte eigene Belegung mit Status 200 OK aktualisieren")
+        void shouldUpdateOwnBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) aktualisiert eine eigene Belegung (belegungId = 10L)
+            Long belegungId = 10L;
+
+            BelegungResponseDto aktualisierteBelegung = new BelegungResponseDto();
+            aktualisierteBelegung.setBelegungId(belegungId);
+            aktualisierteBelegung.setStatus("bestanden");
+            aktualisierteBelegung.setTeilnote(BigDecimal.valueOf(1.7));
+            aktualisierteBelegung.setVersuchsnummer(1);
+            aktualisierteBelegung.setModulId(5L);
+            aktualisierteBelegung.setModulnummer("B11");
+            aktualisierteBelegung.setModulName("Programmierung");
+            aktualisierteBelegung.setEcts(5);
+            aktualisierteBelegung.setGesamtnotenrelevant(true);
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willReturn(aktualisierteBelegung);
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 1.7,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 200 OK, vollständiges DTO und ruft den Service mit erwarteten Parametern auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.belegungId").value(10))
+                    .andExpect(jsonPath("$.status").value("bestanden"))
+                    .andExpect(jsonPath("$.teilnote").value(1.7))
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("1.7")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
         }
     }
 }
