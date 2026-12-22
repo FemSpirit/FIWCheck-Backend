@@ -864,5 +864,38 @@ class BelegungControllerTest
 
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ungültigen Status mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidStatus() throws Exception
+        {
+            // Given: Service lehnt ungültigen Status mit 400 BAD REQUEST ab
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Ungültiger Belegungsstatus. Erlaubt sind: offen, vorgemerkt, belegt, bestanden, nicht_bestanden."));
+
+            String requestBody = """
+                    {
+                      "status": "ungueltig",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "ungueltig".equals(req.getStatus())
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
