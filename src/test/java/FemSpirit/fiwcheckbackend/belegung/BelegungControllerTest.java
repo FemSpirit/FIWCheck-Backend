@@ -897,5 +897,39 @@ class BelegungControllerTest
             ));
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte Note außerhalb des Bereichs mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNoteOutOfRange() throws Exception
+        {
+            // Given: Service lehnt eine Note außerhalb 1.0–4.0 mit 400 BAD REQUEST ab
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Note"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 4.3,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("4.3")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
