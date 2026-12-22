@@ -662,5 +662,31 @@ class BelegungControllerTest
 
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zugriff mit ungültigem JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWhenInvalidToken() throws Exception
+        {
+            // Given: JwtUtil wirft JwtException; Filter leert SecurityContext
+            given(jwtUtil.getClaims("invalid-token"))
+                    .willThrow(new JwtException("Ungültiges JWT"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: authenticationEntryPoint liefert 401 UNAUTHORIZED; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer invalid-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verify(jwtUtil).getClaims("invalid-token");
+            verifyNoInteractions(belegungService);
+        }
     }
 }
