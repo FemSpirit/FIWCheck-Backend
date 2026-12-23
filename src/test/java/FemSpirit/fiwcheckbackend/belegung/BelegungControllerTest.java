@@ -1210,5 +1210,19 @@ class BelegungControllerTest
             verify(belegungService).deleteBelegung(USER_ID, belegungId);
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte nicht-numerische belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNonNumericBelegungId() throws Exception
+        {
+            // Given: Pfadparameter ist keine gültige Long-ID
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 BAD REQUEST ab
+            mockMvc.perform(delete("/api/belegung/abc")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
