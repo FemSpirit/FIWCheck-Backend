@@ -1120,5 +1120,23 @@ class BelegungControllerTest
             verify(belegungService).deleteBelegung(USER_ID, fremdeBelegungId);
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given: Keine Belegung mit der angefragten ID vorhanden; Service wirft 404 NOT FOUND
+            Long unbekannteBelegungId = 999L;
+            willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Belegung nicht gefunden"))
+                    .given(belegungService).deleteBelegung(USER_ID, unbekannteBelegungId);
+
+            // When & Then: DELETE liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", unbekannteBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).deleteBelegung(USER_ID, unbekannteBelegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
