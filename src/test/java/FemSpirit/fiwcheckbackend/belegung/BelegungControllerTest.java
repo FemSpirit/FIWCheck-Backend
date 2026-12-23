@@ -1079,4 +1079,27 @@ class BelegungControllerTest
             verifyNoInteractions(belegungService);
         }
     }
+
+    @Nested
+    @DisplayName("DELETE /api/blegung/{id}")
+    class DeleteBelegungTests
+    {
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte eigene Belegung mit Status 204 NO CONTENT löschen")
+        void shouldDeleteOwnBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) löscht eine eigene Belegung (belegungId = 10L)
+            Long belegungId = 10L;
+            doNothing().when(belegungService).deleteBelegung(USER_ID, belegungId);
+
+            // When & Then: DELETE liefert 204 NO CONTENT ohne Body und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNoContent())
+                    .andExpect(content().string(""));
+
+            verify(belegungService).deleteBelegung(USER_ID, belegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+    }
 }
