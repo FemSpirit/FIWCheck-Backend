@@ -1138,5 +1138,19 @@ class BelegungControllerTest
             verify(belegungService).deleteBelegung(USER_ID, unbekannteBelegungId);
             verifyNoMoreInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Zugriff ohne Authorization-Header mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWithoutAuthorizationHeader() throws Exception
+        {
+            // Given: Kein Authorization-Header / kein JWT im Request gesetzt
+            Long belegungId = 10L;
+
+            // When & Then: Security lehnt mit 401 UNAUTHORIZED ab; Service wird nicht aufgerufen
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
     }
 }
