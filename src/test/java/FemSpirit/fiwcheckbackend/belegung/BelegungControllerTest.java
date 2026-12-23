@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -1099,6 +1100,24 @@ class BelegungControllerTest
                     .andExpect(content().string(""));
 
             verify(belegungService).deleteBelegung(USER_ID, belegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Löschen einer fremden Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenDeletingForeignBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin A (USER_ID) versucht, eine Belegung von Studentin B zu löschen
+            Long fremdeBelegungId = 99L;
+            willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Belegung nicht gefunden"))
+                    .given(belegungService).deleteBelegung(USER_ID, fremdeBelegungId);
+
+            // When & Then: DELETE liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", fremdeBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).deleteBelegung(USER_ID, fremdeBelegungId);
             verifyNoMoreInteractions(belegungService);
         }
     }
