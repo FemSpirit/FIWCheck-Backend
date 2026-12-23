@@ -1190,5 +1190,25 @@ class BelegungControllerTest
             verify(jwtUtil).getClaims(lecturerToken);
             verifyNoInteractions(belegungService);
         }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Konflikt bei abhängigen Belegungen mit 409 CONFLICT ablehnen")
+        void shouldReturnConflictWhenDependentBelegungBlocksDelete() throws Exception
+        {
+            // Given: Löschen einer bestandenen Belegung würde Voraussetzungen oder ECTS abhängiger Belegungen verletzen
+            Long belegungId = 10L;
+            willThrow(new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Die Änderung ist nicht möglich. Betroffenes Modul: B21 - Algorithmen"))
+                    .given(belegungService).deleteBelegung(USER_ID, belegungId);
+
+            // When & Then: DELETE liefert 409 CONFLICT und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isConflict());
+
+            verify(belegungService).deleteBelegung(USER_ID, belegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
     }
 }
