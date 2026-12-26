@@ -14,10 +14,7 @@ import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulRepository;
 import FemSpirit.fiwcheckbackend.belegung.repository.BelegungRepository;
-import java.math.BigDecimal;
 import java.util.*;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class KohorteService {
@@ -106,7 +103,7 @@ public class KohorteService {
     /**
      * Ruft die Statistiken einer Kohorte ab.
      * Dabei werden der durchschnittliche Studienfortschritt und die Anzahl
-     * der Studierenden mit vollständig bestandenen Fachsemestern berechnet.
+     * der Studierenden mit vollständig bestandenen Fachsemestern berechnet Stupo 2024
      * Statistiken werden aus Datenschutzgründen erst ab 10 Studentinnen angezeigt.
      *
      * @param id die ID der Kohorte
@@ -114,17 +111,14 @@ public class KohorteService {
      */
     public KohorteStatistikResponseDto getKohortenStatistiken(String id) {
 
-        // Kohorte anhand der ID ermitteln
         KohorteResponseDto kohorte = getKohorteById(id);
 
-        // StuPO 2024 laden
         Stupo stupo = stupoRepository.findByGueltigAb(2024)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "StuPO 2024 wurde nicht gefunden."
                 ));
 
-        // Studierende der Kohorte mit StuPO 2024 laden
         List<Student> studierende =
                 studentRepository.findAllByStudiumBeginnAndStupo_GueltigAb(
                         kohorte.bezeichnung(),
@@ -198,6 +192,22 @@ public class KohorteService {
         int sechstesFachsemester = zaehleStudierendeMitBestandenemSemester(
                 studierende, moduleSechstesSemester);
 
+        List<Modul> moduleErstesBisDrittesSemester = module.stream()
+                .filter(modul -> modul.getEmpfohlenesSemester() >= 1
+                        && modul.getEmpfohlenesSemester() <= 3)
+                .toList();
+
+        int erstesBisDrittesFachsemester =
+                zaehleStudierendeMitBestandenemSemester(
+                        studierende,
+                        moduleErstesBisDrittesSemester
+                );
+
+        int studiumVollstaendigAbgeschlossen =
+                zaehleStudierendeMitBestandenemSemester(
+                        studierende,
+                        module
+                );
 
         double durchschnitt = berechneKohortenfortschritt(
                 studierende, module);
@@ -210,8 +220,8 @@ public class KohorteService {
                         viertesFachsemester,
                         fuenftesFachsemester,
                         sechstesFachsemester,
-                        0,
-                        0
+                        erstesBisDrittesFachsemester,
+                        studiumVollstaendigAbgeschlossen
                 );
 
         return new KohorteStatistikResponseDto(
@@ -291,6 +301,10 @@ public class KohorteService {
     private int zaehleStudierendeMitBestandenemSemester(
             List<Student> studentin ,
             List<Modul> module) {
+
+        if (module.isEmpty()) {
+            return 0;
+        }
 
         int anzahl = 0;
 
