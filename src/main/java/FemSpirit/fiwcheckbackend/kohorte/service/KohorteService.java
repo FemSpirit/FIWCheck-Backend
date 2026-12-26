@@ -2,7 +2,9 @@ package FemSpirit.fiwcheckbackend.kohorte.service;
 
 import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteResponseDto;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -32,6 +34,20 @@ public class KohorteService {
                 ))
                 .filter(kohorte -> kohorte.id() != null)
                 .toList();
+    }
+
+    /**
+     * Ruft eine einzelne Kohorte ID ab
+     */
+    public KohorteResponseDto getKohorteById(Long id) {
+        return getKohorten()
+                .stream()
+                .filter(kohorte -> kohorte.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Kohorte wurde nicht gefunden."
+                ));
     }
 
     /**
