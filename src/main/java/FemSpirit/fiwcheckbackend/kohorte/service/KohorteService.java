@@ -3,7 +3,9 @@ package FemSpirit.fiwcheckbackend.kohorte.service;
 import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteResponseDto;
 import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteStatistikResponseDto;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -36,25 +38,44 @@ public class KohorteService {
     }
 
     /**
-     * Ermittelt eine stabile ID anhand des Studienbeginn
+     * Ruft eine einzelne Kohorte ID ab
      */
-    private Long berechneKohortenId(String studiumBeginn) {
+    public KohorteResponseDto getKohorteById(String id) {
+        return getKohorten()
+                .stream()
+                .filter(kohorte -> kohorte.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Kohorte wurde nicht gefunden."
+                ));
+    }
+
+    /**
+     * Ermittelt eine stabile ID anhand des Studienbeginns
+     *
+     */
+    private String berechneKohortenId(String studiumBeginn) {
         if (studiumBeginn == null) {
             return null;
         }
 
         String[] teile = studiumBeginn.trim().split("\\s+");
 
-        if (teile.length != 2) {return null;}
+        if (teile.length != 2) {
+            return null;
+        }
 
         if (!teile[0].equals("WiSe") && !teile[0].equals("SoSe")) {
             return null;
         }
 
         try {
-            long jahr = Long.parseLong(teile[1].split("/")[0]);
+            String jahr = teile[1].split("/")[0];
 
-            return jahr * 10 + (teile[0].equals("WiSe") ? 2 : 1);
+            Integer.parseInt(jahr);
+
+            return (teile[0].equals("WiSe") ? "WISE-" : "SOSE-") + jahr;
 
         } catch (NumberFormatException e) {
             return null;

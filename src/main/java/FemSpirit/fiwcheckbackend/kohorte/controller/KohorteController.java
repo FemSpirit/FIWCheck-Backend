@@ -20,7 +20,6 @@ public class KohorteController {
     }
 
     // Liefert alle verfügbaren Kohorten zur Auswahl im Dashboard
-
     @GetMapping
     public List<KohorteResponseDto> getKohorten() {
         return kohorteService.getKohorten();
@@ -31,5 +30,11 @@ public class KohorteController {
     public KohorteStatistikResponseDto getKohortenStatistiken(
             @PathVariable String id) {
         return kohorteService.getKohortenStatistiken(id);
+    }
+
+    // Liefert eine Kohorte anhand ihrer ID
+    @GetMapping("/{id}")
+    public KohorteResponseDto getKohorteById(@PathVariable("id") String id) {
+        return kohorteService.getKohorteById(id);
     }
 }
