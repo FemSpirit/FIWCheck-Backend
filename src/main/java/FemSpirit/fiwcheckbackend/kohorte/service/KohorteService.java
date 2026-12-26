@@ -1,6 +1,7 @@
 package FemSpirit.fiwcheckbackend.kohorte.service;
 
 import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteResponseDto;
+import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteStatistikResponseDto;
 import FemSpirit.fiwcheckbackend.user.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 
@@ -59,4 +60,10 @@ public class KohorteService {
             return null;
         }
     }
+
+    // Liefert die Statistiken einer ausgewählten Kohorte
+    public KohorteStatistikResponseDto getKohortenStatistiken(String id) {
+        return null;
+    }
+
 }
