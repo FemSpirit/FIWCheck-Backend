@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -1075,6 +1076,151 @@ class BelegungControllerTest
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(requestBody))
                     .andExpect(status().isForbidden());
+
+            verifyNoInteractions(belegungService);
+        }
+    }
+
+    @Nested
+    @DisplayName("DELETE /api/blegung/{id}")
+    class DeleteBelegungTests
+    {
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte eigene Belegung mit Status 204 NO CONTENT löschen")
+        void shouldDeleteOwnBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) löscht eine eigene Belegung (belegungId = 10L)
+            Long belegungId = 10L;
+            doNothing().when(belegungService).deleteBelegung(USER_ID, belegungId);
+
+            // When & Then: DELETE liefert 204 NO CONTENT ohne Body und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNoContent())
+                    .andExpect(content().string(""));
+
+            verify(belegungService).deleteBelegung(USER_ID, belegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Löschen einer fremden Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenDeletingForeignBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin A (USER_ID) versucht, eine Belegung von Studentin B zu löschen
+            Long fremdeBelegungId = 99L;
+            willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Belegung nicht gefunden"))
+                    .given(belegungService).deleteBelegung(USER_ID, fremdeBelegungId);
+
+            // When & Then: DELETE liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", fremdeBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).deleteBelegung(USER_ID, fremdeBelegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given: Keine Belegung mit der angefragten ID vorhanden; Service wirft 404 NOT FOUND
+            Long unbekannteBelegungId = 999L;
+            willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Belegung nicht gefunden"))
+                    .given(belegungService).deleteBelegung(USER_ID, unbekannteBelegungId);
+
+            // When & Then: DELETE liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", unbekannteBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).deleteBelegung(USER_ID, unbekannteBelegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Zugriff ohne Authorization-Header mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWithoutAuthorizationHeader() throws Exception
+        {
+            // Given: Kein Authorization-Header / kein JWT im Request gesetzt
+            Long belegungId = 10L;
+
+            // When & Then: Security lehnt mit 401 UNAUTHORIZED ab; Service wird nicht aufgerufen
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte ungültiges JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedForInvalidJwt() throws Exception
+        {
+            // Given: JwtUtil wirft eine JwtException für das ungültige Token
+            Long belegungId = 10L;
+            given(jwtUtil.getClaims("invalid-token")).willThrow(new JwtException("Ungültiges JWT"));
+
+            // When & Then: Filter verwerfen das Token, Security antwortet mit 401 UNAUTHORIZED und der Service wird nicht aufgerufen
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer invalid-token"))
+                    .andExpect(status().isUnauthorized());
+
+            verify(jwtUtil).getClaims("invalid-token");
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte LECTURER-Rolle mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForLecturerRole() throws Exception
+        {
+            // Given: Gültiges JWT gehört einer Lehrenden (LECTURER) ohne Zugriff auf Belegungen
+            Long belegungId = 10L;
+            String lecturerToken = "lecturer-token";
+            Claims lecturerClaims = mock(Claims.class);
+            given(jwtUtil.getClaims(lecturerToken)).willReturn(lecturerClaims);
+            given(lecturerClaims.get("userId", Long.class)).willReturn(2L);
+            given(lecturerClaims.get("role", String.class)).willReturn("LECTURER");
+
+            // When & Then: Security lehnt den Zugriff mit 403 FORBIDDEN ab und der Service wird nicht aufgerufen
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + lecturerToken))
+                    .andExpect(status().isForbidden());
+
+            verify(jwtUtil).getClaims(lecturerToken);
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte Konflikt bei abhängigen Belegungen mit 409 CONFLICT ablehnen")
+        void shouldReturnConflictWhenDependentBelegungBlocksDelete() throws Exception
+        {
+            // Given: Löschen einer bestandenen Belegung würde Voraussetzungen oder ECTS abhängiger Belegungen verletzen
+            Long belegungId = 10L;
+            willThrow(new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Die Änderung ist nicht möglich. Betroffenes Modul: B21 - Algorithmen"))
+                    .given(belegungService).deleteBelegung(USER_ID, belegungId);
+
+            // When & Then: DELETE liefert 409 CONFLICT und ruft den Service genau einmal auf
+            mockMvc.perform(delete("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isConflict());
+
+            verify(belegungService).deleteBelegung(USER_ID, belegungId);
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("DELETE /api/belegung/{id} - Sollte nicht-numerische belegungId mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNonNumericBelegungId() throws Exception
+        {
+            // Given: Pfadparameter ist keine gültige Long-ID
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 BAD REQUEST ab
+            mockMvc.perform(delete("/api/belegung/abc")
+                            .header("Authorization", "Bearer " + TOKEN))
+                    .andExpect(status().isBadRequest());
 
             verifyNoInteractions(belegungService);
         }
