@@ -44,7 +44,7 @@ class AdminSeederTest {
         //    (nötig, weil AdminSeeder im "test"-Profil per @Profile("!test") deaktiviert ist)
         AdminSeeder adminSeeder = new AdminSeeder(userRepository, roleRepository);
         ReflectionTestUtils.setField(adminSeeder, "adminEmail", "admin@htw-berlin.de");
-        ReflectionTestUtils.setField(adminSeeder, "adminPasswordHash", "$2a$10$K1DSvS.Tg8mItfvhBhujLO56A8uhWT1Ma7LpDdNxLqZ.aew3YNyWy");
+        ReflectionTestUtils.setField(adminSeeder, "adminPasswordHash", "$2a$10$dummyHashNurFuerTests");
 
         // 3. Seeder zweimal ausführen
         adminSeeder.run();
