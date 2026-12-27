@@ -1,6 +1,8 @@
 package FemSpirit.fiwcheckbackend.user.service;
 
 
+import FemSpirit.fiwcheckbackend.semesterplan.entity.Semesterplan;
+import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
 import FemSpirit.fiwcheckbackend.stupo.repository.StupoRepository;
 import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import FemSpirit.fiwcheckbackend.user.entity.User;
@@ -30,6 +32,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final StupoRepository  stupoRepository;
+    private final SemesterplanRepository semesterplanRepository;
 
     private static final String ROLLE_STUDENT = "student";
     private static final String ROLLE_LECTURER = "lecturer";
@@ -40,12 +43,14 @@ public class UserService {
                        PasswordEncoder passwordEncoder,
                        RoleRepository roleRepository,
                        StudentRepository studentRepository,
-                       StupoRepository stupoRepository) {
+                       StupoRepository stupoRepository,
+                       SemesterplanRepository semesterplanRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleRepository = roleRepository;
         this.stupoRepository = stupoRepository;
+        this.semesterplanRepository = semesterplanRepository;
 
     }
 
@@ -317,8 +322,20 @@ public class UserService {
     public void deleteUser(Long id) {
         checkUserPermission(id);
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User mit der ID " + id + " wurde nicht gefunden."));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User mit der ID " + id + " wurde nicht gefunden."));
 
+        /*Zugehörige Semesterpläne vor dem User löschen
+        über Semesterplan -> belegungen greift CascadeType.REMOVE
+        (belegungen werden also automatisch auch gelöscht) */
+        List<Semesterplan> semesterplaene = semesterplanRepository.findAllByStudent_UserId(id);
+        for (Semesterplan semesterplan : semesterplaene) {
+            semesterplanRepository.delete(semesterplan);
+        }
+
+        // Nachdem zugehörige semesterpläne und belegungen gelöscht wurden,
+        // wird auch der user gelöscht
         userRepository.delete(user);
     }
 
