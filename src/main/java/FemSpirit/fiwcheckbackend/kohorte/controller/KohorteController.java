@@ -1,6 +1,7 @@
 package FemSpirit.fiwcheckbackend.kohorte.controller;
 
 import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteResponseDto;
+import FemSpirit.fiwcheckbackend.kohorte.dto.KohorteStatistikResponseDto;
 import FemSpirit.fiwcheckbackend.kohorte.service.KohorteService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,15 +20,21 @@ public class KohorteController {
     }
 
     // Liefert alle verfügbaren Kohorten zur Auswahl im Dashboard
-
     @GetMapping
     public List<KohorteResponseDto> getKohorten() {
         return kohorteService.getKohorten();
     }
 
-    // Liefert KohorteID
+    // Liefert die Statistiken einer ausgewählten Kohorte
+    @GetMapping("/{id}/statistiken")
+    public KohorteStatistikResponseDto getKohortenStatistiken(
+            @PathVariable String id) {
+        return kohorteService.getKohortenStatistiken(id);
+    }
+
+    // Liefert eine Kohorte anhand ihrer ID
     @GetMapping("/{id}")
-    public KohorteResponseDto getKohorteById(@PathVariable("id") Long id) {
+    public KohorteResponseDto getKohorteById(@PathVariable("id") String id) {
         return kohorteService.getKohorteById(id);
     }
 }

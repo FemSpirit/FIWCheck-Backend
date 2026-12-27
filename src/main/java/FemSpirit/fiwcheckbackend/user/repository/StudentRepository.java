@@ -32,6 +32,11 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
         """)
     List<KohortenAnzahl> findKohorten();
 
+    List<Student> findAllByStudiumBeginnAndStupo_GueltigAb(
+            String studiumBeginn,
+            Integer gueltigAb
+    );
+
     interface KohortenAnzahl {
 
         String getStudiumBeginn();
