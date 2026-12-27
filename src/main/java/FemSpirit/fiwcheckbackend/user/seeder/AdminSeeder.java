@@ -35,8 +35,11 @@ public class AdminSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        Role adminRole = roleRepository.findByName("admin").orElseThrow(
-                () -> new IllegalStateException("Rolle admin existiert nicht"));
+        Role adminRole = roleRepository.findByName("admin").orElse(null);
+        if (adminRole == null) {
+            log.warn("Kein Admin angelegt: Rolle admin existiert nicht.");
+            return;
+        }
 
         if (userRepository.existsByRole(adminRole)) {
             return;
