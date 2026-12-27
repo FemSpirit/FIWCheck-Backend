@@ -77,6 +77,7 @@ public class SecurityConfiguration {
 
                         // Zugriff auf Admin Bereich für Administratore
                         .requestMatchers(adminEndpoints).hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // Benutzer bearbeiten: Anmeldung erforderlich
                         .requestMatchers(HttpMethod.PATCH, "/api/user/**").authenticated()
