@@ -20,7 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
-
+import FemSpirit.fiwcheckbackend.modul.dto.StupoVoraussetzungResponseDTO;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
@@ -72,14 +72,23 @@ class ModulControllerTest {
         DetailModul = new ModulDetailResponseDTO("B11", "Programmierung 1", "Beschreibung 1",
                 5, "SL/PCÜ", "4/2", true, "WiSe", 1,
                 50, true, false,
-                stupo.getGueltigAb(), "Informatik", ersteModulgruppe.getModulgruppeBezeichnung()
+                stupo.getGueltigAb(), "Informatik", ersteModulgruppe.getModulgruppeBezeichnung(),
+                List.of(),
+                new StupoVoraussetzungResponseDTO(
+                  null, List.of(), List.of())
         );
 
         erstesUebersichtModul = new ModulUebersichtResponseDTO(
-                1L, "B11", "Programmierung 1", 5, 1, "Informatik",1.0
+                1L, "B11", "Programmierung 1", 5, 1, "Informatik",1.0,
+                List.of(),
+                new StupoVoraussetzungResponseDTO(
+                  null, List.of(), List.of())
         );
         zweitesUebersichtModul = new ModulUebersichtResponseDTO(
-                2L, "B15", "Mathematik 1", 5, 2, "Informatik", 1.0
+                2L, "B15", "Mathematik 1", 5, 2, "Informatik", 1.0,
+                List.of(),
+                new StupoVoraussetzungResponseDTO(
+                  null, List.of(), List.of())
         );
     }
 

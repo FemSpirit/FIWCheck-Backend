@@ -17,7 +17,7 @@ public class AuthenticationController {
     }
 
     // Login für Studierende und Lehrende
-    @PostMapping("/login")
+    @PostMapping("/api/login")
     public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO loginRequest) {
         LoginResponseDTO response = authenticationService.login(loginRequest);
 
@@ -25,7 +25,7 @@ public class AuthenticationController {
     }
 
     // Login für Administratoren
-    @PostMapping("/auth/admin/login")
+    @PostMapping("/admin/login")
     public ResponseEntity<LoginResponseDTO> adminLogin(@RequestBody LoginRequestDTO loginRequest) {
         LoginResponseDTO response = authenticationService.adminLogin(loginRequest);
         return ResponseEntity.ok(response);

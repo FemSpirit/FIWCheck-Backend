@@ -1,4 +1,5 @@
 package FemSpirit.fiwcheckbackend.modul.dto;
+import java.util.List;
 
 public record ModulUebersichtResponseDTO(
         Long modulId,
@@ -7,7 +8,9 @@ public record ModulUebersichtResponseDTO(
         Integer ects,
         Integer empfohlenesSemester,
         String fachgruppeBezeichnung,
-        Double rasterGroesse
+        Double rasterGroesse,
+        List<ModulVoraussetzungResponseDTO> voraussetzungen,
+        StupoVoraussetzungResponseDTO stupoVoraussetzungen
 )
 {
 }

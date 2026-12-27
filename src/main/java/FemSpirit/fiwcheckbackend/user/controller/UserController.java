@@ -11,7 +11,7 @@ import org.springframework.http.ResponseEntity;
 import java.util.List;
 
 @RestController
-@RequestMapping("/user")
+@RequestMapping("/api/user")
 @CrossOrigin(origins="http://localhost:4200")
 public class UserController {
 
@@ -23,14 +23,14 @@ public class UserController {
 
     }
 
-    // 1. GET /user/{id} - Einzelnen User anhand der ID abrufen
+    // 1. GET /api/user/{id} - Einzelnen User anhand der ID abrufen
     @GetMapping("/{id}")
     public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
         UserResponseDTO dto = userService.getUserById(id);
         return ResponseEntity.ok(dto);
     }
 
-    // 2. GET /user - Alle User abrufen
+    // 2. GET /api/user - Alle User abrufen
     @GetMapping
     public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
         List<UserResponseDTO> users = userService.getAllUsers();
@@ -45,7 +45,7 @@ public class UserController {
     }
 
 
-    //DELETE/user/{id}
+    //DELETE /api/user/{id}
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);

@@ -13,6 +13,8 @@ import FemSpirit.fiwcheckbackend.auth.filter.JwtAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -55,6 +57,8 @@ public class SecurityConfiguration {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        RequestMatcher adminEndpoints =
+                PathPatternRequestMatcher.withDefaults().matcher("/admin/**");
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
@@ -65,19 +69,25 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // Registrierung und Login erlauben
-                        .requestMatchers(HttpMethod.POST, "/user/register").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/user/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+
+                        // Separate Admin Login erlauben
+                        .requestMatchers(HttpMethod.POST, "/auth/admin/login").permitAll()
+
+                        // Zugriff auf Admin Bereich für Administratore
+                        .requestMatchers(adminEndpoints).hasRole("ADMIN")
 
                         // Benutzer bearbeiten: Anmeldung erforderlich
-                        .requestMatchers(HttpMethod.PATCH, "/user/**").authenticated()
-                        .requestMatchers(HttpMethod.DELETE, "/user/**").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/user/**").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/user/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/user/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/user/**").authenticated()
 
-                        .requestMatchers("/user/**", "/api/auth/**", "/role/**").permitAll()
-                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/user/**", "/api/auth/**", "/api/role/**").permitAll()
+                        .requestMatchers("/api/error").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/studentprofil").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/studentprofil/studieninformationen").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/studentprofil").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/studentprofil/studieninformationen").permitAll()
 
                         // Module: öffentlich lesbar (ohne Login)
                         .requestMatchers(HttpMethod.GET, "/api/module", "/api/module/**").permitAll()
@@ -89,7 +99,8 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/belegung", "/api/belegung/**").hasRole("STUDENT")
 
                         // Kohortenübersicht: Nur Lehrende
-                        .requestMatchers(HttpMethod.GET, "/api/kohorte").hasRole("LECTURER")
+                        .requestMatchers(HttpMethod.GET, "/api/kohorte", "/api/kohorte/**"
+                        ).hasRole("LECTURER")
 
                         // Alle übrigen Endpunkte benoetigen eine Anmeldung
                         .anyRequest().authenticated()
@@ -102,10 +113,17 @@ public class SecurityConfiguration {
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable())
 
-                // Nicht angemeldet oder ungültiges JWT: 401
+                // Nicht angemeldet oder ungültiges JWT: 401 und bei Admin bereich 403
                 .exceptionHandling(exception -> exception
-                .authenticationEntryPoint((request, response, authException) ->
-                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED))
+                .authenticationEntryPoint((request, response, authException) -> {
+                            if (adminEndpoints.matches(request)) {
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Admin Login erforderlich");
+
+                            } else {
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Bitte loggen Sie sich ein");
+                            }
+                        })
+
                 // Angemeldet, aber keine Berechtigung: 403
                 .accessDeniedHandler((request, response, accessDeniedException) ->
                         response.setStatus(HttpServletResponse.SC_FORBIDDEN))
