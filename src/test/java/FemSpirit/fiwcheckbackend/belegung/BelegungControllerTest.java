@@ -2,6 +2,7 @@ package FemSpirit.fiwcheckbackend.belegung;
 
 import FemSpirit.fiwcheckbackend.auth.util.JwtUtil;
 import FemSpirit.fiwcheckbackend.belegung.controller.BelegungController;
+import FemSpirit.fiwcheckbackend.belegung.dto.BelegungRequestDto;
 import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import FemSpirit.fiwcheckbackend.config.SecurityConfiguration;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +27,7 @@ import java.util.List;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -212,7 +215,7 @@ class BelegungControllerTest
 
     @Nested
     @DisplayName("GET /api/belegung/{id}")
-    class GetBelegungById
+    class GetBelegungByIdTests
     {
         @Test
         @DisplayName("GET /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK zurückgeben")
@@ -336,5 +339,382 @@ class BelegungControllerTest
             verifyNoMoreInteractions(belegungService);
         }
 
+    }
+
+    @Nested
+    @DisplayName("POST /api/belegung")
+    class CreateBelegungTests
+    {
+        // Eigenes Happy-Path-DTO für POST, getrennt von den GET-Fixtures (ersteBelegung/zweiteBelegung)
+        private BelegungResponseDto erzeugeVorgemerkteBelegung()
+        {
+            BelegungResponseDto dto = new BelegungResponseDto();
+            dto.setBelegungId(20L);
+            // Status ist beim Anlegen ohne Angabe standardmäßig "vorgemerkt"
+            dto.setStatus("vorgemerkt");
+            // Beim Belegen liegt noch keine Note vor
+            dto.setTeilnote(null);
+            dto.setVersuchsnummer(1);
+            dto.setModulId(5L);
+            dto.setModulnummer("B11");
+            dto.setModulName("Programmierung");
+            dto.setEcts(5);
+            dto.setGesamtnotenrelevant(true);
+            return dto;
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte neue Belegung mit 201 CREATED anlegen")
+        void shouldReturnCreatedBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) sendet gültige IDs; Service liefert vorgemerkte Belegung
+            BelegungResponseDto erstellteBelegung = erzeugeVorgemerkteBelegung();
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willReturn(erstellteBelegung);
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 201 Created, vollständiges DTO und übergibt erwartete Request-Werte
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.belegungId").value(20))
+                    .andExpect(jsonPath("$.status").value("vorgemerkt"))
+                    .andExpect(jsonPath("$.teilnote").isEmpty())
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && req.getStatus() == null
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zuordnung zu fremdem Semesterplan mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForForeignSemesterplan() throws Exception
+        {
+            // Given: Authentifizierte Studentin A (USER_ID) sendet eine semesterplanId von Studentin B; Service wirft 403
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Du darfst diesem Semesterplan keine Belegung hinzufügen"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 99,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 403 Forbidden und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(99L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte nicht existierendes Modul mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForUnknownModul() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine nicht existierende modulId; Service wirft 404
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Modul nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 999
+                    }
+                    """;
+
+            // When & Then: POST liefert 404 Not Found und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(999L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte nicht existierenden Semesterplan mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundForUnknownSemesterplan() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine nicht existierende semesterplanId; Service wirft 404 NOT FOUND
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Semesterplan nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 999,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(999L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte ungültiges JSON mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForMalformedJson() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet syntaktisch ungültigen JSON-Body
+            String invalidJson = "{ \"semesterplanId\": \"abc\", ";
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 BAD REQUEST ab
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalidJson))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte ungültigen Status mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidStatus() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet den Status "offen"; Service lehnt mit 400 BAD REQUEST ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Offene Module besitzen keine Belegung. Zum Entfernen einer Belegung muss DELETE verwendet werden."));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5,
+                      "status": "offen"
+                    }
+                    """;
+
+            // When & Then: POST liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && "offen".equals(req.getStatus())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte unzulässige Teilnote mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidTeilnote() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet eine Teilnote bei vorgemerktem Status; Service lehnt mit 400 BAD REQUEST ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Eine Teilnote darf nur bei bestandenen Belegungen eingetragen werden."));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5,
+                      "status": "vorgemerkt",
+                      "teilnote": 1.7
+                    }
+                    """;
+
+            // When & Then: POST liefert 400 BAD REQUEST und prüft den HTTP-Status
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && "vorgemerkt".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("1.7")) == 0
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte doppelte Belegung mit 409 CONFLICT ablehnen")
+        void shouldReturnConflictForDuplicateBelegung() throws Exception
+        {
+            // Given: Modul ist bereits vorgemerkt, belegt oder bestanden; Service lehnt mit 409 CONFLICT ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Dieses Modul wurde bereits vorgemerkt, belegt oder bestanden und darf nicht erneut belegt werden."));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 409 CONFLICT und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isConflict());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && req.getStatus() == null
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte fehlende Modulvoraussetzung mit 409 CONFLICT ablehnen")
+        void shouldReturnConflictForMissingRequirement() throws Exception
+        {
+            // Given: Notwendige Modulvoraussetzung (NV) ist nicht erfüllt; Service lehnt mit 409 CONFLICT ab
+            given(belegungService.createBelegung(eq(USER_ID), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Modulvoraussetzung nicht erfüllt: Programmieren 1"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: POST liefert 409 CONFLICT und ruft den Service genau einmal auf
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isConflict());
+
+            verify(belegungService).createBelegung(eq(USER_ID), argThat(req ->
+                    Long.valueOf(2L).equals(req.getSemesterplanId())
+                            && Long.valueOf(5L).equals(req.getModulId())
+                            && req.getStatus() == null
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zugriff ohne JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWhenMissingToken() throws Exception
+        {
+            // Given: Anfrage ohne Authorization-Header
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: authenticationEntryPoint liefert 401 UNAUTHORIZED; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Zugriff mit ungültigem JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWhenInvalidToken() throws Exception
+        {
+            // Given: JwtUtil wirft JwtException; Filter leert SecurityContext
+            given(jwtUtil.getClaims("invalid-token"))
+                    .willThrow(new JwtException("Ungültiges JWT"));
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: authenticationEntryPoint liefert 401 UNAUTHORIZED; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer invalid-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verify(jwtUtil).getClaims("invalid-token");
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("POST /api/belegung - Sollte Nutzer ohne STUDENT-Rolle mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForNonStudentRole() throws Exception
+        {
+            // Given: Gültiges JWT gehört einer Lehrenden (ROLE_LECTURER), nicht einer Studentin
+            Claims claims = mock(Claims.class);
+            given(jwtUtil.getClaims("lecturer-token")).willReturn(claims);
+            given(claims.get("userId", Long.class)).willReturn(99L);
+            given(claims.get("role", String.class)).willReturn("LECTURER");
+
+            String requestBody = """
+                    {
+                      "semesterplanId": 2,
+                      "modulId": 5
+                    }
+                    """;
+
+            // When & Then: Security blockt mit 403 Forbidden; Service wird nicht aufgerufen
+            mockMvc.perform(post("/api/belegung")
+                            .header("Authorization", "Bearer lecturer-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
+            verify(jwtUtil).getClaims("lecturer-token");
+            verifyNoInteractions(belegungService);
+        }
     }
 }
