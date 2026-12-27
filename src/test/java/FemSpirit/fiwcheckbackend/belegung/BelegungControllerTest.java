@@ -26,8 +26,7 @@ import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -714,6 +713,369 @@ class BelegungControllerTest
                     .andExpect(status().isForbidden());
 
             verify(jwtUtil).getClaims("lecturer-token");
+            verifyNoInteractions(belegungService);
+        }
+    }
+
+    @Nested
+    @DisplayName("PUT /api/belegung/{id}")
+    class UpdateBelegungTests
+    {
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte eigene Belegung mit Status 200 OK aktualisieren")
+        void shouldUpdateOwnBelegung() throws Exception
+        {
+            // Given: Authentifizierte Studentin (USER_ID) aktualisiert eine eigene Belegung (belegungId = 10L)
+            Long belegungId = 10L;
+
+            BelegungResponseDto aktualisierteBelegung = new BelegungResponseDto();
+            aktualisierteBelegung.setBelegungId(belegungId);
+            aktualisierteBelegung.setStatus("bestanden");
+            aktualisierteBelegung.setTeilnote(BigDecimal.valueOf(1.7));
+            aktualisierteBelegung.setVersuchsnummer(1);
+            aktualisierteBelegung.setModulId(5L);
+            aktualisierteBelegung.setModulnummer("B11");
+            aktualisierteBelegung.setModulName("Programmierung");
+            aktualisierteBelegung.setEcts(5);
+            aktualisierteBelegung.setGesamtnotenrelevant(true);
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willReturn(aktualisierteBelegung);
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 1.7,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 200 OK, vollständiges DTO und ruft den Service mit erwarteten Parametern auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.belegungId").value(10))
+                    .andExpect(jsonPath("$.status").value("bestanden"))
+                    .andExpect(jsonPath("$.teilnote").value(1.7))
+                    .andExpect(jsonPath("$.versuchsnummer").value(1))
+                    .andExpect(jsonPath("$.modulId").value(5))
+                    .andExpect(jsonPath("$.modulnummer").value("B11"))
+                    .andExpect(jsonPath("$.modulName").value("Programmierung"))
+                    .andExpect(jsonPath("$.ects").value(5))
+                    .andExpect(jsonPath("$.gesamtnotenrelevant").value(true));
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("1.7")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte Aktualisieren einer fremden Belegung mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenUpdatingForeignBelegung() throws Exception
+        {
+            // Given: Service findet keine eigene Belegung für USER_ID (gehört Studentin B) und lehnt mit 404 NOT FOUND ab
+            Long fremdeBelegungId = 99L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(fremdeBelegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Eigene Belegung nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 2.0,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", fremdeBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(fremdeBelegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("2.0")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte nicht vorhandene belegungId mit 404 NOT FOUND ablehnen")
+        void shouldReturnNotFoundWhenBelegungDoesNotExist() throws Exception
+        {
+            // Given: Keine Belegung mit der angegebenen ID vorhanden; Service lehnt mit 404 NOT FOUND ab
+            Long unbekannteBelegungId = 999L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(unbekannteBelegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Eigene Belegung nicht gefunden"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 2.0,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 404 NOT FOUND und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", unbekannteBelegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isNotFound());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(unbekannteBelegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("2.0")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ungültiges JSON mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForMalformedJson() throws Exception
+        {
+            // Given: Authentifizierte Studentin sendet syntaktisch ungültigen JSON-Body
+            Long belegungId = 10L;
+            String invalidJson = "{ \"status\": \"bestanden\", ";
+
+            // When & Then: Spring lehnt die Anfrage vor dem Controller mit 400 BAD REQUEST ab
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalidJson))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ungültigen Status mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForInvalidStatus() throws Exception
+        {
+            // Given: Service lehnt ungültigen Status mit 400 BAD REQUEST ab
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Ungültiger Belegungsstatus. Erlaubt sind: offen, vorgemerkt, belegt, bestanden, nicht_bestanden."));
+
+            String requestBody = """
+                    {
+                      "status": "ungueltig",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "ungueltig".equals(req.getStatus())
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte Note außerhalb des Bereichs mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestForNoteOutOfRange() throws Exception
+        {
+            // Given: Service lehnt eine Note außerhalb 1.0–4.0 mit 400 BAD REQUEST ab
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültige Note"));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "teilnote": 4.3,
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() != null
+                            && req.getTeilnote().compareTo(new BigDecimal("4.3")) == 0
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte fehlende Note bei bestandenem Status mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestWhenBestandenHasNoTeilnote() throws Exception
+        {
+            // Given: Service verlangt bei "bestanden" eine Teilnote
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Bei einer bestandenen Belegung muss eine Note eingetragen werden."));
+
+            String requestBody = """
+                    {
+                      "status": "bestanden",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    "bestanden".equals(req.getStatus())
+                            && req.getTeilnote() == null
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte geänderte Modulzuordnung mit 400 BAD REQUEST ablehnen")
+        void shouldReturnBadRequestWhenModulIdChanged() throws Exception
+        {
+            // Given: Service erlaubt keine Änderung der modulId bei PUT
+            Long belegungId = 10L;
+
+            given(belegungService.updateBelegung(eq(USER_ID), eq(belegungId), any(BelegungRequestDto.class)))
+                    .willThrow(new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Modulzuordnung darf nicht verändert werden"));
+
+            String requestBody = """
+                    {
+                      "modulId": 99,
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 400 BAD REQUEST und ruft den Service genau einmal auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + TOKEN)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isBadRequest());
+
+            verify(belegungService).updateBelegung(eq(USER_ID), eq(belegungId), argThat(req ->
+                    Long.valueOf(99L).equals(req.getModulId())
+                            && req.getSemesterplanId() == null
+                            && req.getTeilnote() == null
+                            && "belegt".equals(req.getStatus())
+                            && Integer.valueOf(1).equals(req.getVersuchsnummer())
+            ));
+            verifyNoMoreInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ohne Authorization-Header mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedWithoutAuthorizationHeader() throws Exception
+        {
+            // Given: Keine Authentifizierung im Request-Header gesetzt
+            Long belegungId = 10L;
+            String requestBody = """
+                    {
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 401 UNAUTHORIZED und ruft den Service nicht auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte ungültiges JWT mit 401 UNAUTHORIZED ablehnen")
+        void shouldReturnUnauthorizedForInvalidJwt() throws Exception
+        {
+            // Given: JWT-Validierung wirft eine JwtException für das ungültige Token
+            Long belegungId = 10L;
+            given(jwtUtil.getClaims("invalid-token")).willThrow(new JwtException("Ungültiges JWT"));
+
+            String requestBody = """
+                    {
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 401 UNAUTHORIZED und ruft den Service nicht auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer invalid-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(belegungService);
+        }
+
+        @Test
+        @DisplayName("PUT /api/belegung/{id} - Sollte LECTURER-Rolle mit 403 FORBIDDEN ablehnen")
+        void shouldReturnForbiddenForLecturerRole() throws Exception
+        {
+            // Given: Gültiges JWT gehört zu einer LECTURER-Rolle ohne Zugriff auf Belegungen
+            Long belegungId = 10L;
+            String lecturerToken = "lecturer-token";
+            Claims lecturerClaims = mock(Claims.class);
+            given(jwtUtil.getClaims(lecturerToken)).willReturn(lecturerClaims);
+            given(lecturerClaims.get("userId", Long.class)).willReturn(2L);
+            given(lecturerClaims.get("role", String.class)).willReturn("LECTURER");
+
+            String requestBody = """
+                    {
+                      "status": "belegt",
+                      "versuchsnummer": 1
+                    }
+                    """;
+
+            // When & Then: PUT liefert 403 FORBIDDEN und ruft den Service nicht auf
+            mockMvc.perform(put("/api/belegung/{belegungId}", belegungId)
+                            .header("Authorization", "Bearer " + lecturerToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(requestBody))
+                    .andExpect(status().isForbidden());
+
             verifyNoInteractions(belegungService);
         }
     }
