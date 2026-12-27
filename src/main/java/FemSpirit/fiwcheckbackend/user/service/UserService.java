@@ -210,6 +210,55 @@ public class UserService {
     }
 
     /**
+     * Erstellt einen inaktiven Account für lehrende Person
+     * Die Rolle lecturer wird automatisch zugewiesen
+     * @param request Daten der lehrenden Person
+     * @return Daten des erstellten Accounts
+     */
+    @Transactional
+    public LecturerResponseDTO erstelleLecturer(LecturerRequestDTO request) {
+
+        // E-Mail vereinheitlichen
+        String email = request.email().trim().toLowerCase();
+
+        // Prüfen ob E-Mail zur Rolle lecturer passt
+        if (!passtRolleZurEmail(ROLLE_LECTURER, email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Bitte gib eine gültige HTW-E-Mail-Adresse für Lehrende ein."
+            );
+        }
+
+        // Prüfen ob E-Mail bereits registriert ist
+        if (emailBereitsRegistriert(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Diese E-Mail-Adresse ist bereits registriert."
+            );
+        }
+
+        // Lehrenden Account erstellen
+        Lecturer lecturer = new Lecturer();
+        lecturer.setVorname(request.vorname().trim());
+        lecturer.setNachname(request.nachname().trim());
+        lecturer.setEmail(email);
+        lecturer.setRole(holeLecturerRolle());
+        lecturer.setActive(false);
+
+        // Account in der Datenbank speichern
+        Lecturer gespeicherterLecturer = userRepository.save(lecturer);
+
+        return new LecturerResponseDTO(
+                gespeicherterLecturer.getUserId(),
+                gespeicherterLecturer.getVorname(),
+                gespeicherterLecturer.getNachname(),
+                gespeicherterLecturer.getEmail(),
+                gespeicherterLecturer.getRole().getName(),
+                gespeicherterLecturer.isActive()
+        );
+    }
+
+    /**
      * Ruft einen einzelnen Benutzer anhand seiner ID ab.
      *
      * @param id Die eindeutige ID des Benutzers (Primärschlüssel).
