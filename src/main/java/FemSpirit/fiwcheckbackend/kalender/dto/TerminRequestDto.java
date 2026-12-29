@@ -1,7 +1,5 @@
 package FemSpirit.fiwcheckbackend.kalender.dto;
 
-import FemSpirit.fiwcheckbackend.kalender.entity.Terminkategorie;
-
 import java.time.LocalDateTime;
 
 public class TerminRequestDto {
@@ -10,7 +8,7 @@ public class TerminRequestDto {
     private LocalDateTime beginn;
     private LocalDateTime ende;
     private String beschreibung;
-    private Terminkategorie kategorie;
+    private String kategorie;
     private boolean ganztaegig;
 
     public TerminRequestDto() {
@@ -48,11 +46,11 @@ public class TerminRequestDto {
         this.beschreibung = beschreibung;
     }
 
-    public Terminkategorie getKategorie() {
+    public String getKategorie() {
         return kategorie;
     }
 
-    public void setKategorie(Terminkategorie kategorie) {
+    public void setKategorie(String kategorie) {
         this.kategorie = kategorie;
     }
 

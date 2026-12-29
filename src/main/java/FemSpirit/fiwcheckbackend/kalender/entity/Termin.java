@@ -20,10 +20,10 @@ public class Termin {
     @Column(nullable = false)
     private LocalDateTime beginn;
 
-    @Column(nullable = false)
+    @Column
     private LocalDateTime ende;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     private String beschreibung;
 
     @Enumerated(EnumType.STRING)
