@@ -26,11 +26,11 @@ import java.util.List;
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfiguration {
 
-      private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-      public SecurityConfiguration(JwtAuthenticationFilter jwtAuthenticationFilter) {
-          this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-      }
+    public SecurityConfiguration(JwtAuthenticationFilter jwtAuthenticationFilter) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
 
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration() {
@@ -68,6 +68,9 @@ public class SecurityConfiguration {
 
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                        // Fehlerseite von Spring erlauben, damit echte Statuscodes ankommen
+                        .requestMatchers("/error").permitAll()
+
                         // Registrierung und Login erlauben
                         .requestMatchers(HttpMethod.POST, "/api/user/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
@@ -98,6 +101,9 @@ public class SecurityConfiguration {
                         // Belegung: Nur Studenten
                         .requestMatchers("/api/belegung", "/api/belegung/**").hasRole("STUDENT")
 
+                        // Termine: Nur Studenten
+                        .requestMatchers("/api/termine", "/api/termine/**").hasRole("STUDENT")
+
                         // Kohortenübersicht: Nur Lehrende
                         .requestMatchers(HttpMethod.GET, "/api/kohorte", "/api/kohorte/**"
                         ).hasRole("LECTURER")
@@ -115,7 +121,7 @@ public class SecurityConfiguration {
 
                 // Nicht angemeldet oder ungültiges JWT: 401 und bei Admin bereich 403
                 .exceptionHandling(exception -> exception
-                .authenticationEntryPoint((request, response, authException) -> {
+                        .authenticationEntryPoint((request, response, authException) -> {
                             if (adminEndpoints.matches(request)) {
                                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Admin Login erforderlich");
 
@@ -124,9 +130,9 @@ public class SecurityConfiguration {
                             }
                         })
 
-                // Angemeldet, aber keine Berechtigung: 403
-                .accessDeniedHandler((request, response, accessDeniedException) ->
-                        response.setStatus(HttpServletResponse.SC_FORBIDDEN))
+                        // Angemeldet, aber keine Berechtigung: 403
+                        .accessDeniedHandler((request, response, accessDeniedException) ->
+                                response.setStatus(HttpServletResponse.SC_FORBIDDEN))
                 )
 
                 // JWT-Filter vor UsernamePasswordAuthenticationFilter
