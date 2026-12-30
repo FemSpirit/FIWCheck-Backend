@@ -1045,4 +1045,150 @@ public class BelegungServiceTest
             verify(belegungRepository, never()).save(any());
         }
     }
+
+    @Nested
+    @DisplayName("createBelegung - Status, Teilnote & Voraussetzungen")
+    class CreateBelegungRegelnTests
+    {
+        // Hilfsmethode: baut einen Semesterplan im gewünschten Fachsemester und optional mit StuPO-Jahr auf
+        private Semesterplan semesterplanInSemester(int semester, Integer stupoJahr)
+        {
+            Stupo stupo = new Stupo();
+            if (stupoJahr != null)
+            {
+                stupo.setGueltigAb(stupoJahr);
+            }
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupoJahr != null ? stupo : null);
+
+            Semesterplan plan = new Semesterplan();
+            setField(plan, "semesterplanId", 20L);
+            plan.setSemester(semester);
+            plan.setStudent(student);
+            return plan;
+        }
+
+        // Hilfsmethode: stubbt Semesterplan, Modul und Duplikat-Check für Basis-Create-Tests
+        private void stubBasisCreate(Semesterplan plan, Modul modul)
+        {
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(plan));
+            when(modulRepository.findById(modul.getModulId())).thenReturn(Optional.of(modul));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, modul.getModulId(), "nicht_bestanden")).thenReturn(false);
+        }
+
+        @Test
+        @DisplayName("Sollte bei Status 'offen' 400 BAD_REQUEST werfen")
+        void createBelegung_WithStatusOffen_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Gültiger Semesterplan und Modul im WiSe, Request verlangt Status "offen"
+            Semesterplan plan = semesterplanInSemester(1, Stupo2024Regeln.STUPO_JAHR);
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            modul.setAngebotssemester("WiSe");
+            stubBasisCreate(plan, modul);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(5L);
+            req.setStatus("offen");
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT: Status "offen" wird mit 400 BAD_REQUEST abgelehnt
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        @DisplayName("Sollte bei Teilnote mit mehr als einer Nachkommastelle 400 BAD_REQUEST werfen")
+        void createBelegung_WithTooManyDecimalsInTeilnote_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Bestandene Belegung mit unzulässiger Teilnote 1.75 (mehr als 1 Nachkommastelle)
+            Semesterplan plan = semesterplanInSemester(1, Stupo2024Regeln.STUPO_JAHR);
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            modul.setAngebotssemester("WiSe");
+            stubBasisCreate(plan, modul);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(5L);
+            req.setStatus("bestanden");
+            req.setTeilnote(new BigDecimal("1.75"));
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT: Nachkommastellen-Prüfung führt zu 400 BAD_REQUEST
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        @DisplayName("Sollte bei Teilnote ohne Status 'bestanden' 400 BAD_REQUEST werfen")
+        void createBelegung_WithTeilnoteWhenNotBestanden_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Status "belegt" mit eingetragener Teilnote 2.0
+            Semesterplan plan = semesterplanInSemester(1, Stupo2024Regeln.STUPO_JAHR);
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            modul.setAngebotssemester("WiSe");
+            stubBasisCreate(plan, modul);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(5L);
+            req.setStatus("belegt");
+            req.setTeilnote(new BigDecimal("2.0"));
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT: Teilnote bei nicht bestandener Belegung wird mit 400 BAD_REQUEST abgelehnt
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        @Test
+        @DisplayName("Sollte EV ignorieren und bei fehlender NV im früheren Semester 409 CONFLICT werfen")
+        void createBelegung_WithEvIgnoredAndMissingNv_ShouldThrowConflict()
+        {
+            // ARRANGE: Modul 6L im SoSe hat eine EV (ignoriert) und eine nicht erfüllte NV auf Modul 5L
+            Semesterplan plan = semesterplanInSemester(2, Stupo2024Regeln.STUPO_JAHR);
+            Modul modul = createTestModul(6L, "B21", "Algorithmen", 5, true);
+            modul.setAngebotssemester("SoSe");
+            stubBasisCreate(plan, modul);
+
+            Modul empfehlung = createTestModul(4L, "B10", "Einführung", 5, true);
+            Modul voraussetzung = createTestModul(5L, "B11", "Programmierung", 5, true);
+
+            ModulVoraussetzung ev = new ModulVoraussetzung();
+            ev.setVoraussetzung(empfehlung);
+            ev.setVoraussetzungstyp("EV");
+
+            ModulVoraussetzung nv = new ModulVoraussetzung();
+            nv.setVoraussetzung(voraussetzung);
+            nv.setVoraussetzungstyp("NV");
+
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(6L)).thenReturn(List.of(ev, nv));
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(6L);
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT: Fehlende NV führt zu 409 CONFLICT
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+        }
+    }
 }
