@@ -1,5 +1,6 @@
 package FemSpirit.fiwcheckbackend.belegung;
 
+import FemSpirit.fiwcheckbackend.belegung.dto.BelegungRequestDto;
 import FemSpirit.fiwcheckbackend.belegung.dto.BelegungResponseDto;
 import FemSpirit.fiwcheckbackend.belegung.entity.Belegung;
 import FemSpirit.fiwcheckbackend.belegung.repository.BelegungRepository;
@@ -7,7 +8,11 @@ import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import FemSpirit.fiwcheckbackend.modul.entity.Modul;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulRepository;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
+import FemSpirit.fiwcheckbackend.semesterplan.entity.Semesterplan;
 import FemSpirit.fiwcheckbackend.semesterplan.repository.SemesterplanRepository;
+import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
+import FemSpirit.fiwcheckbackend.stupo.rules.Stupo2024Regeln;
+import FemSpirit.fiwcheckbackend.user.entity.Student;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -89,12 +94,10 @@ public class BelegungServiceTest
                 field.setAccessible(true);
                 field.set(target, value);
                 return;
-            }
-            catch (NoSuchFieldException e)
+            } catch (NoSuchFieldException e)
             {
                 clazz = clazz.getSuperclass();
-            }
-            catch (ReflectiveOperationException e)
+            } catch (ReflectiveOperationException e)
             {
                 throw new IllegalStateException("Konnte Feld '" + fieldName + "' nicht setzen", e);
             }
@@ -249,6 +252,189 @@ public class BelegungServiceTest
                     .isEqualTo(HttpStatus.NOT_FOUND);
 
             verify(belegungRepository).findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID);
+        }
+    }
+
+    @Nested
+    @DisplayName("createBelegung")
+    class CreateBelegungTests
+    {
+        @Test
+        @DisplayName("Sollte bei fehlender userId 401 UNAUTHORIZED werfen")
+        void createBelegung_WithNullUserId_ShouldThrowUnauthorized()
+        {
+            // ARRANGE: Keine angemeldete Studentin (userId ist null)
+            Long userId = null;
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+
+            // ACT & ASSERT: Guard lehnt fehlende userId mit 401 UNAUTHORIZED ab
+            assertThatThrownBy(() -> belegungService.createBelegung(userId, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+            verifyNoInteractions(belegungRepository, semesterplanRepository, modulRepository, modulVoraussetzungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei nicht gefundenem Semesterplan 404 NOT_FOUND werfen")
+        void createBelegung_WhenSemesterplanNotFound_ShouldThrowNotFound()
+        {
+            // ARRANGE: Request mit Semesterplan-ID 99L, der im Repository nicht existiert
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(99L);
+            requestDto.setModulId(5L);
+            when(semesterplanRepository.findById(99L)).thenReturn(Optional.empty());
+
+            // ACT & ASSERT: Fehlender Semesterplan führt zu 404 NOT_FOUND
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+
+            verify(semesterplanRepository).findById(99L);
+            verifyNoInteractions(modulRepository, belegungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei fremdem Semesterplan 403 FORBIDDEN werfen")
+        void createBelegung_WhenForeignSemesterplan_ShouldThrowForbidden()
+        {
+            // ARRANGE: Semesterplan gehört einer anderen Studentin (userId 2L)
+            Student fremdeStudentin = new Student();
+            setField(fremdeStudentin, "userId", 2L);
+            Semesterplan semesterplan = new Semesterplan();
+            semesterplan.setStudent(fremdeStudentin);
+
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(20L);
+            requestDto.setModulId(5L);
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(semesterplan));
+
+            // ACT & ASSERT: Fremder Semesterplan führt zu 403 FORBIDDEN
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+
+            verify(semesterplanRepository).findById(20L);
+            verifyNoInteractions(modulRepository, belegungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei unbekanntem Modul 404 NOT_FOUND werfen")
+        void createBelegung_WhenModulNotFound_ShouldThrowNotFound()
+        {
+            // ARRANGE: Eigener Semesterplan vorhanden, Modul-ID 404L existiert nicht
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            Semesterplan semesterplan = new Semesterplan();
+            semesterplan.setStudent(student);
+
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(20L);
+            requestDto.setModulId(404L);
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(semesterplan));
+            when(modulRepository.findById(404L)).thenReturn(Optional.empty());
+
+            // ACT & ASSERT: Unbekanntes Modul führt zu 404 NOT_FOUND
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+
+            verify(modulRepository).findById(404L);
+            verifyNoInteractions(belegungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei bereits aktiver Belegung 409 CONFLICT werfen")
+        void createBelegung_WhenDuplicateActiveBelegung_ShouldThrowConflict()
+        {
+            // ARRANGE: Eigener Semesterplan und Modul vorhanden, aktive Belegung existiert bereits
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            Semesterplan semesterplan = new Semesterplan();
+            semesterplan.setStudent(student);
+
+            Modul modul = new Modul();
+            setField(modul, "modulId", 5L);
+
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(20L);
+            requestDto.setModulId(5L);
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(semesterplan));
+            when(modulRepository.findById(5L)).thenReturn(Optional.of(modul));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 5L, "nicht_bestanden")).thenReturn(true);
+
+            // ACT & ASSERT: Doppelte Belegung führt zu 409 CONFLICT
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+
+            verify(belegungRepository).existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 5L, "nicht_bestanden");
+            verify(belegungRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Sollte bei gültigem Request ohne Status 'vorgemerkt' speichern und DTO mappen")
+        void createBelegung_WithValidRequest_ShouldSaveAndReturnMappedDto()
+        {
+            // ARRANGE: StuPO 2024, Studentin, Semesterplan und Modul aufbauen
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan semesterplan = new Semesterplan();
+            semesterplan.setStudent(student);
+            semesterplan.setSemester(1);
+
+            Modul modul = new Modul();
+            setField(modul, "modulId", 5L);
+            modul.setModulnummer("B11");
+            modul.setModulBezeichnung("Programmierung");
+            modul.setEcts(5);
+            modul.setGesamtnotenrelevant(true);
+            modul.setAngebotssemester("WiSe");
+
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(20L);
+            requestDto.setModulId(5L);
+            requestDto.setVersuchsnummer(1);
+
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(semesterplan));
+            when(modulRepository.findById(5L)).thenReturn(Optional.of(modul));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 5L, "nicht_bestanden")).thenReturn(false);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
+            when(belegungRepository.save(any(Belegung.class))).thenAnswer(invocation -> {
+                Belegung gespeicherte = invocation.getArgument(0);
+                gespeicherte.setBelegungId(BELEGUNG_ID);
+                return gespeicherte;
+            });
+
+            // ACT: Belegung anlegen
+            BelegungResponseDto dto = belegungService.createBelegung(USER_ID, requestDto);
+
+            // ASSERT: Default-Status und gemapptes DTO prüfen
+            assertThat(dto.getBelegungId()).isEqualTo(BELEGUNG_ID);
+            assertThat(dto.getStatus()).isEqualTo("vorgemerkt");
+            assertThat(dto.getTeilnote()).isNull();
+            assertThat(dto.getVersuchsnummer()).isEqualTo(1);
+            assertThat(dto.getModulId()).isEqualTo(5L);
+            assertThat(dto.getModulnummer()).isEqualTo("B11");
+            assertThat(dto.getModulName()).isEqualTo("Programmierung");
+            assertThat(dto.getEcts()).isEqualTo(5);
+            assertThat(dto.getGesamtnotenrelevant()).isTrue();
+
+            verify(belegungRepository).save(any(Belegung.class));
         }
     }
 }
