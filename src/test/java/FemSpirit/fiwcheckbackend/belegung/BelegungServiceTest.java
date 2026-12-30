@@ -6,6 +6,7 @@ import FemSpirit.fiwcheckbackend.belegung.entity.Belegung;
 import FemSpirit.fiwcheckbackend.belegung.repository.BelegungRepository;
 import FemSpirit.fiwcheckbackend.belegung.service.BelegungService;
 import FemSpirit.fiwcheckbackend.modul.entity.Modul;
+import FemSpirit.fiwcheckbackend.modul.entity.ModulVoraussetzung;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulRepository;
 import FemSpirit.fiwcheckbackend.modul.repository.ModulVoraussetzungRepository;
 import FemSpirit.fiwcheckbackend.semesterplan.entity.Semesterplan;
@@ -14,6 +15,7 @@ import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import FemSpirit.fiwcheckbackend.stupo.rules.Stupo2024Regeln;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -581,6 +583,190 @@ public class BelegungServiceTest
             assertThat(dto.getModulnummer()).isEqualTo("B11");
 
             verify(belegungRepository).save(bestehendeBelegung);
+        }
+    }
+
+    @Nested
+    @DisplayName("deleteBelegung")
+    class DeleteBelegungTests
+    {
+        @Test
+        @DisplayName("Sollte bei fehlender userId 401 UNAUTHORIZED werfen")
+        void deleteBelegung_WithNullUserId_ShouldThrowUnauthorized()
+        {
+            // ARRANGE: Keine angemeldete Studentin
+            Long userId = null;
+
+            // ACT & ASSERT: Guard lehnt fehlende userId mit 401 UNAUTHORIZED ab
+            assertThatThrownBy(() -> belegungService.deleteBelegung(userId, BELEGUNG_ID))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+            verifyNoInteractions(belegungRepository, semesterplanRepository, modulRepository, modulVoraussetzungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei nicht gefundener oder fremder Belegung 404 NOT_FOUND werfen")
+        void deleteBelegung_WhenNotFound_ShouldThrowNotFound()
+        {
+            // ARRANGE: Keine eigene Belegung vorhanden
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.empty());
+
+            // ACT & ASSERT: Fehlende Belegung führt zu 404 NOT_FOUND
+            assertThatThrownBy(() -> belegungService.deleteBelegung(USER_ID, BELEGUNG_ID))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+
+            verify(belegungRepository).findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID);
+            verify(belegungRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("Sollte noch nicht bestandene Belegung ('belegt') direkt löschen")
+        void deleteBelegung_WithBelegtBelegung_ShouldDeleteDirectly()
+        {
+            // ARRANGE: Belegte Belegung ohne Abhängigkeitsprüfung
+            Belegung belegung = createTestBelegung(
+                    BELEGUNG_ID,
+                    "belegt",
+                    null,
+                    1,
+                    5L,
+                    "B11",
+                    "Programmierung",
+                    5,
+                    true
+            );
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(belegung));
+
+            // ACT: Belegung löschen
+            belegungService.deleteBelegung(USER_ID, BELEGUNG_ID);
+
+            // ASSERT: Direkt gelöscht, keine Zusatzabfrage aller Belegungen
+            verify(belegungRepository).delete(belegung);
+            verify(belegungRepository, never()).findAllBySemesterplanStudentUserId(any());
+        }
+
+        @Test
+        @DisplayName("Sollte bestandene Belegung ohne verletzte Voraussetzungen löschen")
+        void deleteBelegung_WithBestandenBelegungWithoutDependents_ShouldDelete()
+        {
+            // ARRANGE: Bestandene Belegung und eine weitere Belegung mit gültiger StuPO 2024 ohne Konflikt
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan semesterplan = new Semesterplan();
+            setField(semesterplan, "semesterplanId", 20L);
+            semesterplan.setSemester(1);
+            semesterplan.setStudent(student);
+
+            Belegung belegung = createTestBelegung(
+                    BELEGUNG_ID,
+                    "bestanden",
+                    new BigDecimal("1.7"),
+                    1,
+                    5L,
+                    "B11",
+                    "Programmierung",
+                    5,
+                    true
+            );
+            belegung.setSemesterplan(semesterplan);
+
+            Belegung weitereBelegung = createTestBelegung(
+                    11L,
+                    "belegt",
+                    null,
+                    1,
+                    6L,
+                    "B12",
+                    "Rechnerarchitektur / Betriebssysteme",
+                    6,
+                    false
+            );
+            weitereBelegung.setSemesterplan(semesterplan);
+
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(belegung));
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(belegung, weitereBelegung));
+            when(modulVoraussetzungRepository.findAllByModulModulId(6L))
+                    .thenReturn(List.of());
+
+            // ACT: Bestandene Belegung löschen
+            belegungService.deleteBelegung(USER_ID, BELEGUNG_ID);
+
+            // ASSERT: Abhängigkeiten geprüft und Belegung gelöscht
+            verify(belegungRepository).findAllBySemesterplanStudentUserId(USER_ID);
+            verify(modulVoraussetzungRepository, times(2)).findAllByModulModulId(6L);
+            verify(belegungRepository).delete(belegung);
+        }
+
+        @Test
+        @DisplayName("Sollte bei verletzter Voraussetzung einer anderen Belegung 409 CONFLICT werfen")
+        void deleteBelegung_WithBestandenBelegungBlockingDependent_ShouldThrowConflict()
+        {
+            // ARRANGE: Bestandene Grundlage (ID 10) und abhängige Belegung (ID 11) mit NV auf Modul 5
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan sem1 = new Semesterplan();
+            setField(sem1, "semesterplanId", 1L);
+            sem1.setSemester(1);
+            sem1.setStudent(student);
+
+            Semesterplan sem2 = new Semesterplan();
+            setField(sem2, "semesterplanId", 2L);
+            sem2.setSemester(2);
+            sem2.setStudent(student);
+
+            Modul grundlage = createTestModul(5L, "B11", "Programmierung", 5, true);
+            Modul folgemodul = createTestModul(6L, "B21", "Algorithmen", 5, true);
+
+            Belegung basisBelegung = new Belegung();
+            basisBelegung.setBelegungId(BELEGUNG_ID);
+            basisBelegung.setStatus("bestanden");
+            basisBelegung.setModul(grundlage);
+            basisBelegung.setSemesterplan(sem1);
+
+            Belegung folgeBelegung = new Belegung();
+            folgeBelegung.setBelegungId(11L);
+            folgeBelegung.setStatus("belegt");
+            folgeBelegung.setModul(folgemodul);
+            folgeBelegung.setSemesterplan(sem2);
+
+            ModulVoraussetzung nv = new ModulVoraussetzung();
+            nv.setVoraussetzung(grundlage);
+            nv.setVoraussetzungstyp("NV");
+
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(basisBelegung));
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(basisBelegung, folgeBelegung));
+            when(modulVoraussetzungRepository.findAllByModulModulId(6L))
+                    .thenReturn(List.of(nv));
+            when(modulRepository.findAllById(any()))
+                    .thenReturn(List.of(grundlage));
+
+            // ACT & ASSERT: Löschen blockiert mit 409 CONFLICT
+            assertThatThrownBy(() -> belegungService.deleteBelegung(USER_ID, BELEGUNG_ID))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+
+            verify(belegungRepository, never()).delete(any());
         }
     }
 }
