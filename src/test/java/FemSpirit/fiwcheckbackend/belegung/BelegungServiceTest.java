@@ -809,4 +809,88 @@ public class BelegungServiceTest
             verify(belegungRepository, never()).delete(any());
         }
     }
+
+    @Nested
+    @DisplayName("validateSemesterplanLoeschung")
+    class ValidateSemesterplanLoeschungTests
+    {
+        @Test
+        @DisplayName("Sollte ohne bestandene Belegungen im Semesterplan direkt zurückkehren")
+        void validateSemesterplanLoeschung_WithoutBestandenBelegungen_ShouldReturnEarly()
+        {
+            // ARRANGE: Semesterplan 20L enthält nur eine belegte Belegung
+            Semesterplan plan20 = new Semesterplan();
+            setField(plan20, "semesterplanId", 20L);
+            plan20.setSemester(1);
+
+            Belegung belegung = createTestBelegung(
+                    BELEGUNG_ID, "belegt", null, 1, 5L, "B11", "Programmierung", 5, true);
+            belegung.setSemesterplan(plan20);
+
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(belegung));
+
+            // ACT: Semesterplan-Löschung prüfen
+            belegungService.validateSemesterplanLoeschung(USER_ID, 20L);
+
+            // ASSERT: Keine Zusatzabfragen auf Voraussetzungen oder Module
+            verify(belegungRepository).findAllBySemesterplanStudentUserId(USER_ID);
+            verifyNoInteractions(modulVoraussetzungRepository, modulRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei verletzter Voraussetzung einer verbleibenden Belegung 409 CONFLICT werfen")
+        void validateSemesterplanLoeschung_WhenBreakingDependent_ShouldThrowConflict()
+        {
+            // ARRANGE: Bestandene Grundlage in Plan 1L, abhängiges Modul mit NV in Plan 2L
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan plan1 = new Semesterplan();
+            setField(plan1, "semesterplanId", 1L);
+            plan1.setSemester(1);
+            plan1.setStudent(student);
+
+            Semesterplan plan2 = new Semesterplan();
+            setField(plan2, "semesterplanId", 2L);
+            plan2.setSemester(2);
+            plan2.setStudent(student);
+
+            Modul grundlage = createTestModul(5L, "B11", "Programmierung", 5, true);
+            Modul folgemodul = createTestModul(6L, "B21", "Algorithmen", 5, true);
+
+            Belegung basis = new Belegung();
+            basis.setBelegungId(10L);
+            basis.setStatus("bestanden");
+            basis.setModul(grundlage);
+            basis.setSemesterplan(plan1);
+
+            Belegung folge = new Belegung();
+            folge.setBelegungId(11L);
+            folge.setStatus("belegt");
+            folge.setModul(folgemodul);
+            folge.setSemesterplan(plan2);
+
+            ModulVoraussetzung nv = new ModulVoraussetzung();
+            nv.setVoraussetzung(grundlage);
+            nv.setVoraussetzungstyp("NV");
+
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(basis, folge));
+            when(modulVoraussetzungRepository.findAllByModulModulId(6L))
+                    .thenReturn(List.of(nv));
+            when(modulRepository.findAllById(any()))
+                    .thenReturn(List.of(grundlage));
+
+            // ACT & ASSERT: Löschung von Plan 1L blockiert mit 409 CONFLICT
+            assertThatThrownBy(() -> belegungService.validateSemesterplanLoeschung(USER_ID, 1L))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+        }
+    }
 }
