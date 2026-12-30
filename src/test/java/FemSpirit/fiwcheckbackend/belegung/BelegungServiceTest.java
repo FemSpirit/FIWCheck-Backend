@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -175,5 +176,79 @@ public class BelegungServiceTest
             verify(belegungRepository).findAllBySemesterplanStudentUserId(USER_ID);
         }
 
+    }
+
+    @Nested
+    @DisplayName("getBelegung")
+    class GetBelegungTests
+    {
+        @Test
+        @DisplayName("Sollte eigene Belegung mit vollständig gemapptem Response-DTO zurückgeben")
+        void getBelegung_WithOwnBelegung_ShouldReturnMappedDto()
+        {
+            // ARRANGE: Eigene Belegung BELEGUNG_ID für die Studentin USER_ID bereitstellen
+            Belegung belegung = createTestBelegung(
+                    BELEGUNG_ID,
+                    "belegt",
+                    null,
+                    1,
+                    6L,
+                    "B12",
+                    "Rechnerarchitektur / Betriebssysteme",
+                    6,
+                    false
+            );
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(belegung));
+
+            // ACT: Einzelne Belegung abrufen
+            BelegungResponseDto dto = belegungService.getBelegung(USER_ID, BELEGUNG_ID);
+
+            // ASSERT: Alle Felder des DTOs prüfen
+            assertThat(dto.getBelegungId()).isEqualTo(BELEGUNG_ID);
+            assertThat(dto.getStatus()).isEqualTo("belegt");
+            assertThat(dto.getTeilnote()).isNull();
+            assertThat(dto.getVersuchsnummer()).isEqualTo(1);
+            assertThat(dto.getModulId()).isEqualTo(6L);
+            assertThat(dto.getModulnummer()).isEqualTo("B12");
+            assertThat(dto.getModulName()).isEqualTo("Rechnerarchitektur / Betriebssysteme");
+            assertThat(dto.getEcts()).isEqualTo(6);
+            assertThat(dto.getGesamtnotenrelevant()).isFalse();
+
+            verify(belegungRepository).findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID);
+        }
+
+        @Test
+        @DisplayName("Sollte bei fehlender userId 401 UNAUTHORIZED werfen")
+        void getBelegung_WithNullUserId_ShouldThrowUnauthorized()
+        {
+            // ARRANGE: Keine angemeldete Studentin (userId ist null)
+            Long userId = null;
+
+            // ACT & ASSERT: Guard lehnt fehlende userId mit 401 UNAUTHORIZED ab
+            assertThatThrownBy(() -> belegungService.getBelegung(userId, BELEGUNG_ID))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+            verifyNoInteractions(belegungRepository);
+        }
+
+        @Test
+        @DisplayName("Sollte bei nicht gefundener oder fremder Belegung 404 NOT_FOUND werfen")
+        void getBelegung_WhenNotFound_ShouldThrowNotFound()
+        {
+            // ARRANGE: Repository liefert kein Ergebnis für userId + belegungId
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.empty());
+
+            // ACT & ASSERT: Fehlende oder fremde Belegung führt zu 404 NOT_FOUND
+            assertThatThrownBy(() -> belegungService.getBelegung(USER_ID, BELEGUNG_ID))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+
+            verify(belegungRepository).findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID);
+        }
     }
 }
