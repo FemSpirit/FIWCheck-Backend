@@ -56,7 +56,7 @@ class KohorteServiceTest {
 
     // Testet ob leere Liste zurückgegeben wird
     @Test
-    @DisplayName("Sollte alle verfügbaren Kohorten zurückgeben")
+    @DisplayName("Sollte eine leere Liste zurückgeben, wenn keine Kohorten existieren")
     void keineKohortenTest() {
 
         when(studentRepository.findKohorten()).thenReturn(List.of());
@@ -66,7 +66,7 @@ class KohorteServiceTest {
 
     // Testet Datenschutzgrenze von weniger als 10 Studierenden
     @Test
-    @DisplayName("Sollte eine leere Liste zurückgeben wenn keine Kohorten existieren")
+    @DisplayName("Sollte Statistiken bei weniger als 10 Studierenden nicht freigeben")
     void statistikNotFoundTest() {
         KohortenAnzahl kohorte = mock(KohortenAnzahl.class);
 
@@ -80,7 +80,7 @@ class KohorteServiceTest {
 
     // Testet Datenschutzgrenze bei genau 10 Studierenden
     @Test
-    @DisplayName("Sollte Statistiken bei weniger als 10 Studierenden nicht freigeben")
+    @DisplayName("Sollte Statistiken ab 10 Studierenden freigeben")
     void statistikIsThereTest() {
         KohortenAnzahl kohorte = mock(KohortenAnzahl.class);
         when(kohorte.getStudiumBeginn()).thenReturn("SoSe 2025");
