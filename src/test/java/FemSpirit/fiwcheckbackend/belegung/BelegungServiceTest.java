@@ -15,7 +15,6 @@ import FemSpirit.fiwcheckbackend.stupo.entity.Stupo;
 import FemSpirit.fiwcheckbackend.stupo.rules.Stupo2024Regeln;
 import FemSpirit.fiwcheckbackend.user.entity.Student;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -145,7 +144,7 @@ public class BelegungServiceTest
         }
 
         @Test
-        @DisplayName("Sollte bei vorhandener Belgung alle Felder im Response-DTO korrekt mappen")
+        @DisplayName("Sollte bei vorhandener Belegung alle Felder im Response-DTO korrekt mappen")
         void getAllBelegungen_WithExistingBelegungen_ShouldReturnMappedDtos()
         {
             // ARRANGE: Eine bestandene Belegung („Programmierung“, 1.7) simulieren, die das Repository zurückgibt
@@ -363,7 +362,7 @@ public class BelegungServiceTest
                     .isEqualTo(HttpStatus.NOT_FOUND);
 
             verify(modulRepository).findById(404L);
-            verifyNoInteractions(belegungRepository);
+            verifyNoInteractions(belegungRepository, modulVoraussetzungRepository);
         }
 
         @Test
@@ -433,7 +432,8 @@ public class BelegungServiceTest
                     USER_ID, 5L, "nicht_bestanden")).thenReturn(false);
             when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
             when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
-            when(belegungRepository.save(any(Belegung.class))).thenAnswer(invocation -> {
+            when(belegungRepository.save(any(Belegung.class))).thenAnswer(invocation ->
+            {
                 Belegung gespeicherte = invocation.getArgument(0);
                 gespeicherte.setBelegungId(BELEGUNG_ID);
                 return gespeicherte;
@@ -454,6 +454,46 @@ public class BelegungServiceTest
             assertThat(dto.getGesamtnotenrelevant()).isTrue();
 
             verify(belegungRepository).save(any(Belegung.class));
+        }
+
+        @Test
+        @DisplayName("Sollte bei unpassendem Angebotssemester 400 BAD_REQUEST werfen")
+        void createBelegung_WhenModulNotOfferedInSemester_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Semesterplan im Sommersemester (2), Modul wird nur im WiSe angeboten
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan semesterplan = new Semesterplan();
+            setField(semesterplan, "semesterplanId", 20L);
+            semesterplan.setSemester(2);
+            semesterplan.setStudent(student);
+
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            modul.setAngebotssemester("WiSe");
+
+            BelegungRequestDto requestDto = new BelegungRequestDto();
+            requestDto.setSemesterplanId(20L);
+            requestDto.setModulId(5L);
+            requestDto.setVersuchsnummer(1);
+
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(semesterplan));
+            when(modulRepository.findById(5L)).thenReturn(Optional.of(modul));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 5L, "nicht_bestanden")).thenReturn(false);
+
+            // ACT & ASSERT: Unpassendes Angebotssemester führt zu 400 BAD_REQUEST
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, requestDto))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+
+            verify(belegungRepository, never()).save(any());
+            verifyNoInteractions(modulVoraussetzungRepository);
         }
     }
 
