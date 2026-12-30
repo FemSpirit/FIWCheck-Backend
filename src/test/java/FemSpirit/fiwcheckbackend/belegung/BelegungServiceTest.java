@@ -1191,4 +1191,87 @@ public class BelegungServiceTest
                     .isEqualTo(HttpStatus.CONFLICT);
         }
     }
+
+    @Nested
+    @DisplayName("createBelegung - ECTS & StuPO 2024")
+    class CreateBelegungEctsUndStupoTests
+    {
+        @Test
+        @DisplayName("Sollte bei fehlender StuPO 409 CONFLICT werfen")
+        void createBelegung_WithoutStupo_ShouldThrowConflict()
+        {
+            // ARRANGE
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            Semesterplan plan = new Semesterplan();
+            setField(plan, "semesterplanId", 20L);
+            plan.setSemester(1);
+            plan.setStudent(student);
+
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            modul.setAngebotssemester("WiSe");
+
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(plan));
+            when(modulRepository.findById(5L)).thenReturn(Optional.of(modul));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 5L, "nicht_bestanden")).thenReturn(false);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID)).thenReturn(List.of());
+            when(modulVoraussetzungRepository.findAllByModulModulId(5L)).thenReturn(List.of());
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(5L);
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+        }
+
+        @Test
+        @DisplayName("Sollte beim Fachpraktikum ohne ausreichende ECTS 409 CONFLICT werfen")
+        void createBelegung_FachpraktikumWithoutEnoughEcts_ShouldThrowConflict()
+        {
+            // ARRANGE
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan plan = new Semesterplan();
+            setField(plan, "semesterplanId", 20L);
+            plan.setSemester(3);
+            plan.setStudent(student);
+
+            Modul praktikum = createTestModul(
+                    43L, Stupo2024Regeln.FACHPRAKTIKUM_MODULNUMMER, "Fachpraktikum", 10, true);
+            praktikum.setAngebotssemester("WiSe");
+
+            Belegung bestanden = createTestBelegung(
+                    1L, "bestanden", new BigDecimal("2.0"), 1, 5L, "B11", "Prog", 10, true);
+            bestanden.setSemesterplan(plan);
+
+            when(semesterplanRepository.findById(20L)).thenReturn(Optional.of(plan));
+            when(modulRepository.findById(43L)).thenReturn(Optional.of(praktikum));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNot(
+                    USER_ID, 43L, "nicht_bestanden")).thenReturn(false);
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(bestanden, bestanden));
+            when(modulVoraussetzungRepository.findAllByModulModulId(43L)).thenReturn(List.of());
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setSemesterplanId(20L);
+            req.setModulId(43L);
+            req.setVersuchsnummer(1);
+
+            // ACT & ASSERT: Dedupliziert 10 ECTS statt 20 -> unter FACHPRAKTIKUM_MIN_ECTS
+            assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+        }
+    }
 }
