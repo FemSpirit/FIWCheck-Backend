@@ -1200,7 +1200,7 @@ public class BelegungServiceTest
         @DisplayName("Sollte bei fehlender StuPO 409 CONFLICT werfen")
         void createBelegung_WithoutStupo_ShouldThrowConflict()
         {
-            // ARRANGE
+            // ARRANGE: Studentin ohne zugeordnete StuPO, gültiger Semesterplan 20L und Modul 5L im WiSe
             Student student = new Student();
             setField(student, "userId", USER_ID);
             Semesterplan plan = new Semesterplan();
@@ -1223,7 +1223,7 @@ public class BelegungServiceTest
             req.setModulId(5L);
             req.setVersuchsnummer(1);
 
-            // ACT & ASSERT
+            // ACT & ASSERT: Fehlende StuPO führt zu 409 CONFLICT
             assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
                     .isInstanceOf(ResponseStatusException.class)
                     .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
@@ -1234,7 +1234,7 @@ public class BelegungServiceTest
         @DisplayName("Sollte beim Fachpraktikum ohne ausreichende ECTS 409 CONFLICT werfen")
         void createBelegung_FachpraktikumWithoutEnoughEcts_ShouldThrowConflict()
         {
-            // ARRANGE
+            // ARRANGE: StuPO 2024, Fachpraktikum im WiSe und doppelt gelieferte bestandene Belegung (10 ECTS)
             Stupo stupo = new Stupo();
             stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
             Student student = new Student();
@@ -1267,7 +1267,7 @@ public class BelegungServiceTest
             req.setModulId(43L);
             req.setVersuchsnummer(1);
 
-            // ACT & ASSERT: Dedupliziert 10 ECTS statt 20 -> unter FACHPRAKTIKUM_MIN_ECTS
+            // ACT & ASSERT: Dedupliziert 10 ECTS statt 20 -> unter FACHPRAKTIKUM_MIN_ECTS (409 CONFLICT)
             assertThatThrownBy(() -> belegungService.createBelegung(USER_ID, req))
                     .isInstanceOf(ResponseStatusException.class)
                     .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
