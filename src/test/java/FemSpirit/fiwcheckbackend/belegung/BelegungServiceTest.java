@@ -893,4 +893,156 @@ public class BelegungServiceTest
                     .isEqualTo(HttpStatus.CONFLICT);
         }
     }
+
+    @Nested
+    @DisplayName("updateBelegung - zusätzliche Guards")
+    class UpdateBelegungGuardsTests
+    {
+        private Belegung bestehendeBelegung()
+        {
+            Modul modul = createTestModul(5L, "B11", "Programmierung", 5, true);
+            Semesterplan plan = new Semesterplan();
+            setField(plan, "semesterplanId", 20L);
+            plan.setSemester(1);
+
+            Belegung b = new Belegung();
+            b.setBelegungId(BELEGUNG_ID);
+            b.setStatus("belegt");
+            b.setVersuchsnummer(1);
+            b.setModul(modul);
+            b.setSemesterplan(plan);
+            return b;
+        }
+
+        @Test
+        @DisplayName("Sollte bei versuchsnummer kleiner 1 mit 400 BAD_REQUEST ablehnen")
+        void updateBelegung_WithInvalidVersuchsnummer_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Bestehende Belegung vorhanden, Request mit ungültiger Versuchsnummer 0
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setStatus("belegt");
+            req.setVersuchsnummer(0);
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(bestehendeBelegung()));
+
+            // ACT & ASSERT: Ungültige Versuchsnummer wird mit 400 BAD_REQUEST abgelehnt
+            assertThatThrownBy(() -> belegungService.updateBelegung(USER_ID, BELEGUNG_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+
+            verify(belegungRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Sollte bei Änderung der semesterplanId 400 BAD_REQUEST werfen")
+        void updateBelegung_WhenChangingSemesterplanId_ShouldThrowBadRequest()
+        {
+            // ARRANGE: Bestehende Belegung gehört zu Semesterplan 20L, Request versucht Wechsel auf 99L
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setStatus("belegt");
+            req.setVersuchsnummer(1);
+            req.setSemesterplanId(99L);
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(bestehendeBelegung()));
+
+            // ACT & ASSERT: Semesterplan-Wechsel wird mit 400 BAD_REQUEST blockiert
+            assertThatThrownBy(() -> belegungService.updateBelegung(USER_ID, BELEGUNG_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+
+            verify(belegungRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Sollte bei doppelter aktiver Belegung anderer ID 409 CONFLICT werfen")
+        void updateBelegung_WhenDuplicateActiveBelegungExists_ShouldThrowConflict()
+        {
+            // ARRANGE: Aktive Belegung für Modul 5L mit anderer ID existiert bereits
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setStatus("belegt");
+            req.setVersuchsnummer(1);
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(bestehendeBelegung()));
+            when(belegungRepository.existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNotAndBelegungIdNot(
+                    USER_ID, 5L, "nicht_bestanden", BELEGUNG_ID))
+                    .thenReturn(true);
+
+            // ACT & ASSERT: Doppelte Belegung führt zu 409 CONFLICT
+            assertThatThrownBy(() -> belegungService.updateBelegung(USER_ID, BELEGUNG_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+
+            verify(belegungRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Sollte bei Verlust von 'bestanden' abhängige Belegungen prüfen und bei Konflikt 409 werfen")
+        void updateBelegung_WhenLosingBestandenWithDependent_ShouldThrowConflict()
+        {
+            // ARRANGE: Bestandene Grundlage in Plan 1L, abhängige Belegung mit NV in Plan 2L, Wechsel auf nicht_bestanden
+            Stupo stupo = new Stupo();
+            stupo.setGueltigAb(Stupo2024Regeln.STUPO_JAHR);
+            Student student = new Student();
+            setField(student, "userId", USER_ID);
+            student.setStupo(stupo);
+
+            Semesterplan plan1 = new Semesterplan();
+            setField(plan1, "semesterplanId", 1L);
+            plan1.setSemester(1);
+            plan1.setStudent(student);
+
+            Semesterplan plan2 = new Semesterplan();
+            setField(plan2, "semesterplanId", 2L);
+            plan2.setSemester(2);
+            plan2.setStudent(student);
+
+            Modul grundlage = createTestModul(5L, "B11", "Programmierung", 5, true);
+            Modul folge = createTestModul(6L, "B21", "Algorithmen", 5, true);
+
+            Belegung basis = new Belegung();
+            basis.setBelegungId(BELEGUNG_ID);
+            basis.setStatus("bestanden");
+            basis.setTeilnote(new BigDecimal("1.7"));
+            basis.setVersuchsnummer(1);
+            basis.setModul(grundlage);
+            basis.setSemesterplan(plan1);
+
+            Belegung abhaengig = new Belegung();
+            abhaengig.setBelegungId(11L);
+            abhaengig.setStatus("belegt");
+            abhaengig.setModul(folge);
+            abhaengig.setSemesterplan(plan2);
+
+            ModulVoraussetzung nv = new ModulVoraussetzung();
+            nv.setVoraussetzung(grundlage);
+            nv.setVoraussetzungstyp("NV");
+
+            BelegungRequestDto req = new BelegungRequestDto();
+            req.setStatus("nicht_bestanden");
+            req.setVersuchsnummer(1);
+
+            when(belegungRepository.findByBelegungIdAndSemesterplanStudentUserId(BELEGUNG_ID, USER_ID))
+                    .thenReturn(Optional.of(basis));
+            when(belegungRepository.findAllBySemesterplanStudentUserId(USER_ID))
+                    .thenReturn(List.of(basis, abhaengig));
+            when(modulVoraussetzungRepository.findAllByModulModulId(6L))
+                    .thenReturn(List.of(nv));
+            when(modulRepository.findAllById(any()))
+                    .thenReturn(List.of(grundlage));
+
+            // ACT & ASSERT: Verlust von 'bestanden' blockiert mit 409 CONFLICT; Duplikat-Check wird übersprungen
+            assertThatThrownBy(() -> belegungService.updateBelegung(USER_ID, BELEGUNG_ID, req))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT);
+
+            verify(belegungRepository, never())
+                    .existsBySemesterplan_Student_UserIdAndModul_ModulIdAndStatusNotAndBelegungIdNot(
+                            any(), any(), any(), any());
+            verify(belegungRepository, never()).save(any());
+        }
+    }
 }
