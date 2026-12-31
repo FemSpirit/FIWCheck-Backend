@@ -1,20 +1,36 @@
 # Das Docker-Image wird automatisch gebaut und in der GitHub Container Registry (GHCR) gespeichert.
 # So kann unsere VM später das fertige Backend-Image herunterladen und starten,
 # ohne die Anwendung selbst bauen zu müssen.
-name: docker-image
+name: Backend Docker Image
 
 on:
   push:
     branches:
       - main
-      - 207-us-cicd-pipeline-einrichten
+      - 325-task-backend-deployment-auf-htw-server-einrichten
     tags:
       - 'v*'
 
 jobs:
-  image:
+  test:
     runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
 
+      - name: Java 21 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Tests ausführen
+        run: ./mvnw -B verify
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
@@ -26,7 +42,7 @@ jobs:
       - name: Docker Buildx einrichten
         uses: docker/setup-buildx-action@v4
 
-      - name: Bei GitHub Container Registry anmelden
+      - name: Bei GHCR anmelden
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -44,7 +60,7 @@ jobs:
             type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Docker-Image bauen und hochladen
+      - name: Docker-Image bauen und veröffentlichen
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -54,3 +70,4 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
