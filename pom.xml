@@ -132,7 +132,7 @@
 			<scope>test</scope>
 		</dependency>
 
-         <!--wird für die DB migration benötigt -->
+         <!--wird für die DB Migration benötigt -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
