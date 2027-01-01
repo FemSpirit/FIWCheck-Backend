@@ -33,6 +33,8 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final StupoRepository  stupoRepository;
     private final SemesterplanRepository semesterplanRepository;
+    private final UserEinladungsService userEinladungsService;
+    private final UserEmailService userEmailService;
 
     private static final String ROLLE_STUDENT = "student";
     private static final String ROLLE_LECTURER = "lecturer";
@@ -44,13 +46,17 @@ public class UserService {
                        RoleRepository roleRepository,
                        StudentRepository studentRepository,
                        StupoRepository stupoRepository,
-                       SemesterplanRepository semesterplanRepository) {
+                       SemesterplanRepository semesterplanRepository,
+                       UserEinladungsService userEinladungsService,
+                       UserEmailService userEmailService) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleRepository = roleRepository;
         this.stupoRepository = stupoRepository;
         this.semesterplanRepository = semesterplanRepository;
+        this.userEinladungsService = userEinladungsService;
+        this.userEmailService = userEmailService;
 
     }
 
@@ -247,6 +253,21 @@ public class UserService {
 
         // Account in der Datenbank speichern
         Lecturer gespeicherterLecturer = userRepository.save(lecturer);
+
+              // Ab Hier Thema Einladungslink
+        // Einladungslink mit zeitlich begrenzte Token erstellen
+        String einladungsLink =
+                userEinladungsService.erstelleEinladungslink(gespeicherterLecturer);
+
+        // Datenbankänderungen vor Versand überprüfen
+        userRepository.flush();
+
+        // Einladungs E-Mail versenden
+        userEmailService.sendeEinladung(
+                gespeicherterLecturer.getEmail(),
+                gespeicherterLecturer.getVorname(),
+                einladungsLink
+        );
 
         return new LecturerResponseDTO(
                 gespeicherterLecturer.getUserId(),
